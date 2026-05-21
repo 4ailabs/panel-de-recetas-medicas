@@ -18,7 +18,8 @@ export default async function handler(req, res) {
       prescription_id,
       prescription_date,
       patients ( name ),
-      prescription_medications ( medication_name, dosage, duration, instructions, item_number )
+      prescription_medications ( medication_name, dosage, duration, instructions, item_number ),
+      prescription_supplements ( supplement_name, dosage, duration, instructions, item_number )
     `)
     .eq('prescription_id', folio)
     .single();
@@ -69,6 +70,11 @@ function renderHTML(rx, errorMsg) {
     .map(m => `<tr><td>${m.item_number}</td><td>${m.medication_name}</td><td>${m.dosage || ''}</td><td>${m.duration || ''}</td></tr>`)
     .join('');
 
+  const supplements = (rx.prescription_supplements || [])
+    .sort((a, b) => a.item_number - b.item_number)
+    .map(s => `<tr><td>${s.item_number}</td><td>${s.supplement_name}</td><td>${s.dosage || ''}</td><td>${s.duration || ''}</td><td>${s.instructions || ''}</td></tr>`)
+    .join('');
+
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -99,6 +105,11 @@ function renderHTML(rx, errorMsg) {
       <thead><tr><th>#</th><th>Medicamento</th><th>Dosis</th><th>Duracion</th></tr></thead>
       <tbody>${meds}</tbody>
     </table>` : ''}
+    ${supplements ? `
+    <table class="supplements-table">
+      <thead><tr><th>#</th><th>Suplemento</th><th>Dosis</th><th>Duracion</th><th>Indicaciones</th></tr></thead>
+      <tbody>${supplements}</tbody>
+    </table>` : ''}
   </div>
 </body>
 </html>`;
@@ -123,7 +134,8 @@ function getStyles() {
     .error h2 { color: #991b1b; }
     .details { background: white; padding: 20px; border-radius: 12px; margin-bottom: 24px; border: 1px solid #e2e8f0; }
     .details p { margin-bottom: 8px; font-size: 14px; }
-    table { width: 100%; background: white; border-radius: 12px; border: 1px solid #e2e8f0; border-collapse: collapse; overflow: hidden; }
+    table { width: 100%; background: white; border-radius: 12px; border: 1px solid #e2e8f0; border-collapse: collapse; overflow: hidden; margin-bottom: 18px; }
+    .supplements-table { margin-top: 18px; }
     th { background: #1e40af; color: white; padding: 10px; font-size: 13px; text-align: left; }
     td { padding: 10px; font-size: 13px; border-top: 1px solid #e2e8f0; }
   `;

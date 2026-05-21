@@ -374,6 +374,68 @@ export const generateNativePdf = async (
       yPos = notesStartY + h + 3;
     }
 
+    // Patient Note
+    if (data.patientNote) {
+      const lines = pdf.splitTextToSize(data.patientNote, CONTENT_WIDTH - 6);
+      const h = (lines.length * 4) + 12;
+
+      if (yPos + h > USABLE_HEIGHT) {
+        yPos = await addNewPageWithHeader(pdf);
+      }
+
+      yPos += 2;
+      const noteStartY = yPos;
+      pdf.setFillColor(255, 251, 235);
+      pdf.setDrawColor(252, 211, 77);
+      pdf.setLineWidth(0.3);
+      pdf.rect(MARGIN, noteStartY, CONTENT_WIDTH, h, 'FD');
+
+      yPos += 4;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(9);
+      pdf.setTextColor(92, 64, 14);
+      pdf.text('Nota:', MARGIN + 3, yPos);
+
+      yPos += 5;
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8);
+      pdf.setTextColor(120, 83, 12);
+      pdf.text(lines, MARGIN + 3, yPos);
+
+      yPos = noteStartY + h + 3;
+    }
+
+    // Study Requests
+    if (data.studyRequests) {
+      const lines = pdf.splitTextToSize(data.studyRequests, CONTENT_WIDTH - 6);
+      const h = (lines.length * 4) + 12;
+
+      if (yPos + h > USABLE_HEIGHT) {
+        yPos = await addNewPageWithHeader(pdf);
+      }
+
+      yPos += 2;
+      const studyStartY = yPos;
+      pdf.setFillColor(245, 243, 255);
+      pdf.setDrawColor(167, 139, 250);
+      pdf.setLineWidth(0.3);
+      pdf.rect(MARGIN, studyStartY, CONTENT_WIDTH, h, 'FD');
+
+      yPos += 4;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(9);
+      pdf.setTextColor(76, 29, 149);
+      pdf.text('Solicitud de Estudios:', MARGIN + 3, yPos);
+
+      yPos += 5;
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8);
+      pdf.setTextColor(91, 33, 182);
+      pdf.text(lines, MARGIN + 3, yPos);
+
+      yPos = studyStartY + h + 3;
+    }
+
     // Next Appointment
     if (data.nextAppointment) {
       if (yPos + 15 > USABLE_HEIGHT) {

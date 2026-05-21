@@ -40,8 +40,8 @@ export interface DoctorInfo {
 export type DocumentType = 'receta' | 'nota' | 'nutricion';
 
 export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
-  receta: 'Receta Medica',
-  nota: 'Nota Medica',
+  receta: 'Receta Médica',
+  nota: 'Nota Médica',
   nutricion: 'Plan Nutricional',
 };
 
@@ -51,6 +51,8 @@ export interface PrescriptionData {
   medications: MedicationItem[];
   supplements: WellkittSupplement[];
   generalNotes: string;
+  patientNote?: string; // Nota dirigida al paciente (visible en el documento)
+  studyRequests?: string; // Solicitud de estudios / laboratorios
   nextAppointment?: string; // Next appointment text (e.g., "En una semana", "En 15 días")
   soapNote?: SOAPData; // SOAP note for medical records
   dateTime: string; // Changed from 'date' to 'dateTime'

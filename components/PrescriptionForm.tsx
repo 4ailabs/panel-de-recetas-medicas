@@ -1,5 +1,5 @@
 import React from 'react';
-import { PatientInfo, MedicationItem, DoctorInfo, WellkittSupplement, SOAPData, DocumentType, DOCUMENT_TYPE_LABELS } from '../types';
+import { PatientInfo, MedicationItem, DoctorInfo, WellkittSupplement, SOAPData, DocumentType, DOCUMENT_TYPE_LABELS, PrescriptionWithIds } from '../types';
 import MedicationInput from './MedicationInput';
 import WellkittSupplementSelector from './WellkittSupplementSelector';
 import SOAPForm from './SOAPForm';
@@ -22,6 +22,10 @@ interface PrescriptionFormProps {
   onRemoveSupplement: (id: string) => void;
   generalNotes: string;
   onGeneralNotesChange: (value: string) => void;
+  patientNote: string;
+  onPatientNoteChange: (value: string) => void;
+  studyRequests: string;
+  onStudyRequestsChange: (value: string) => void;
   nextAppointment: string;
   onNextAppointmentChange: (value: string) => void;
   onGeneratePatientId: (patientName: string) => string;
@@ -52,6 +56,10 @@ const PrescriptionForm: React.FC<PrescriptionFormProps> = ({
   onRemoveSupplement,
   generalNotes,
   onGeneralNotesChange,
+  patientNote,
+  onPatientNoteChange,
+  studyRequests,
+  onStudyRequestsChange,
   nextAppointment,
   onNextAppointmentChange,
   onGeneratePatientId,
@@ -314,6 +322,34 @@ const PrescriptionForm: React.FC<PrescriptionFormProps> = ({
           placeholder="Ej: Seguimiento en 2 semanas, Mantener una dieta equilibrada..."
           className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary sm:text-sm"
         />
+      </section>
+
+      <section>
+        <h3 className="text-xl font-semibold text-primary mb-3 border-b pb-2">Nota</h3>
+        <textarea
+          name="patientNote"
+          id="patientNote"
+          rows={3}
+          value={patientNote}
+          onChange={(e) => onPatientNoteChange(e.target.value)}
+          placeholder="Ej: Reposo relativo 48 hrs, evitar alimentos procesados, hidratarse bien..."
+          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary sm:text-sm"
+        />
+        <p className="text-xs text-gray-500 mt-1">Este texto aparece en el documento impreso.</p>
+      </section>
+
+      <section>
+        <h3 className="text-xl font-semibold text-primary mb-3 border-b pb-2">Solicitud de Estudios</h3>
+        <textarea
+          name="studyRequests"
+          id="studyRequests"
+          rows={4}
+          value={studyRequests}
+          onChange={(e) => onStudyRequestsChange(e.target.value)}
+          placeholder={`Ej:\n- Biometría hemática completa\n- Glucosa en ayunas\n- Perfil de lípidos\n- Ultrasonido abdominal`}
+          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary focus:border-primary sm:text-sm"
+        />
+        <p className="text-xs text-gray-500 mt-1">Lista los estudios o laboratorios que el paciente debe realizarse.</p>
       </section>
 
       <section>

@@ -17,7 +17,7 @@ const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ data, preview
     );
   }
 
-  const { patient, doctor, medications, supplements, generalNotes, nextAppointment, dateTime, prescriptionId } = data;
+  const { patient, doctor, medications, supplements, generalNotes, patientNote, studyRequests, nextAppointment, dateTime, prescriptionId } = data;
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
 
   // Generate QR Code when prescription data changes
@@ -41,6 +41,21 @@ const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ data, preview
       .catch((err) => console.error('Error generating QR code:', err));
     }
   }, [prescriptionId, doctor.name, doctor.professionalID, patient.name, dateTime]);
+
+  const formatDateTime = (dateTimeStr: string): string => {
+    try {
+      const date = new Date(dateTimeStr);
+      return date.toLocaleString('es-MX', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return dateTimeStr;
+    }
+  };
 
   // Helper to format YYYY-MM-DD to DD/MM/YYYY for display
   const formatDisplayDate = (dateString: string): string => {
@@ -100,7 +115,7 @@ const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ data, preview
           </div>
         </div>
         <div className="flex flex-col items-end space-y-1">
-          <p className="text-sm text-gray-600">{dateTime}</p>
+          <p className="text-sm text-gray-600">{formatDateTime(dateTime)}</p>
           {qrCodeUrl && (
             <div className="text-center">
               <img src={qrCodeUrl} alt="Código QR de verificación" className="w-12 h-12" />
@@ -183,6 +198,22 @@ const PrescriptionPreview: React.FC<PrescriptionPreviewProps> = ({ data, preview
             </div>
           )}
         </div>
+      )}
+
+      {/* Patient Note */}
+      {patientNote && (
+        <section className="mb-4 p-3 border border-amber-300 rounded-md bg-amber-50">
+          <h3 className="text-sm font-semibold text-amber-800 mb-1">Nota:</h3>
+          <p className="text-xs text-amber-900 whitespace-pre-line">{patientNote}</p>
+        </section>
+      )}
+
+      {/* Study Requests */}
+      {studyRequests && (
+        <section className="mb-4 p-3 border border-purple-300 rounded-md bg-purple-50">
+          <h3 className="text-sm font-semibold text-purple-800 mb-1">Solicitud de Estudios:</h3>
+          <p className="text-xs text-purple-900 whitespace-pre-line">{studyRequests}</p>
+        </section>
       )}
 
       {/* Footer Area - Pushed to bottom */}

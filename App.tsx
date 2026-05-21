@@ -79,9 +79,12 @@ const App: React.FC = () => {
   const [medications, setMedications] = useState<MedicationItem[]>([]);
   const [supplements, setSupplements] = useState<WellkittSupplement[]>([]);
   const [generalNotes, setGeneralNotes] = useState<string>('');
+  const [patientNote, setPatientNote] = useState<string>('');
+  const [studyRequests, setStudyRequests] = useState<string>('');
   const [nextAppointment, setNextAppointment] = useState<string>('');
   const [soapNote, setSoapNote] = useState<SOAPData | null>(null);
   const [documentType, setDocumentType] = useState<DocumentType>('receta');
+  const [currentPrescriptionId, setCurrentPrescriptionId] = useState<string>(() => generatePrescriptionId());
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [isSavingToDatabase, setIsSavingToDatabase] = useState<boolean>(false);
 
@@ -106,8 +109,11 @@ const App: React.FC = () => {
     setMedications([]);
     setSupplements([]);
     setGeneralNotes('');
+    setPatientNote('');
+    setStudyRequests('');
     setNextAppointment('');
     setSoapNote(null);
+    setCurrentPrescriptionId(generatePrescriptionId());
   }, []);
 
   const handlePatientInfoChange = useCallback((field: keyof PatientInfo, value: string) => {
@@ -166,6 +172,14 @@ const App: React.FC = () => {
     setGeneralNotes(value);
   }, []);
 
+  const handlePatientNoteChange = useCallback((value: string) => {
+    setPatientNote(value);
+  }, []);
+
+  const handleStudyRequestsChange = useCallback((value: string) => {
+    setStudyRequests(value);
+  }, []);
+
   const handleNextAppointmentChange = useCallback((value: string) => {
     setNextAppointment(value);
   }, []);
@@ -183,13 +197,15 @@ const App: React.FC = () => {
       medications: medications,
       supplements: supplements,
       generalNotes: generalNotes,
+      patientNote: patientNote,
+      studyRequests: studyRequests,
       nextAppointment: nextAppointment,
       soapNote: soapNote,
       dateTime: getCurrentDateTimeFormatted(),
-      prescriptionId: generatePrescriptionId(),
+      prescriptionId: currentPrescriptionId,
       documentType: documentType,
     };
-  }, [patientInfo, doctorInfo, medications, supplements, generalNotes, nextAppointment, soapNote, documentType]);
+  }, [patientInfo, doctorInfo, medications, supplements, generalNotes, patientNote, studyRequests, nextAppointment, soapNote, documentType, currentPrescriptionId]);
 
   const handleExportPdfOnly = useCallback(async () => {
     const dataToPreview = currentPrescriptionData();
@@ -232,6 +248,10 @@ const App: React.FC = () => {
       const supabaseSuccess = await supabaseService.savePrescription(dataToSave);
 
       if (supabaseSuccess) {
+        // Save SOAP note if present
+        if (dataToSave.soapNote) {
+          await supabaseService.saveSOAPNote(dataToSave.prescriptionId, dataToSave.soapNote);
+        }
         showSuccess('Receta Guardada', 'La receta se ha exportado y guardado exitosamente en la base de datos.');
         clearPatientInfo();
       } else {
@@ -273,6 +293,8 @@ const App: React.FC = () => {
     setMedications(prescription.medications);
     setSupplements(prescription.supplements);
     setGeneralNotes(prescription.generalNotes || '');
+    setPatientNote(prescription.patientNote || '');
+    setStudyRequests(prescription.studyRequests || '');
     setNextAppointment(prescription.nextAppointment || '');
 
     setCurrentView('form');
@@ -320,15 +342,17 @@ const App: React.FC = () => {
     }
   }, [editingPrescription, currentPrescriptionData, handleCancelEdit]);
 
-  const previewDisplayData: PrescriptionData | null = (patientInfo.name || patientInfo.age || patientInfo.dob || patientInfo.patientId || doctorInfo.name || medications.length > 0 || supplements.length > 0 || generalNotes || nextAppointment || doctorInfo.professionalID || doctorInfo.clinicEmail) ? {
+  const previewDisplayData: PrescriptionData | null = (patientInfo.name || patientInfo.age || patientInfo.dob || patientInfo.patientId || doctorInfo.name || medications.length > 0 || supplements.length > 0 || generalNotes || patientNote || studyRequests || nextAppointment || doctorInfo.professionalID || doctorInfo.clinicEmail) ? {
     patient: patientInfo,
     doctor: doctorInfo,
     medications: medications,
     supplements: supplements,
     generalNotes: generalNotes,
+    patientNote: patientNote,
+    studyRequests: studyRequests,
     nextAppointment: nextAppointment,
     dateTime: getCurrentDateTimeFormatted(),
-    prescriptionId: generatePrescriptionId(),
+    prescriptionId: currentPrescriptionId,
     documentType: documentType,
   } : null;
 
@@ -419,6 +443,10 @@ const App: React.FC = () => {
             onRemoveSupplement={handleRemoveSupplement}
             generalNotes={generalNotes}
             onGeneralNotesChange={handleGeneralNotesChange}
+            patientNote={patientNote}
+            onPatientNoteChange={handlePatientNoteChange}
+            studyRequests={studyRequests}
+            onStudyRequestsChange={handleStudyRequestsChange}
             nextAppointment={nextAppointment}
             onNextAppointmentChange={handleNextAppointmentChange}
             onGeneratePatientId={generatePatientId}

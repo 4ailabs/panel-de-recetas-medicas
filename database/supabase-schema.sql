@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS prescriptions (
   prescription_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   next_appointment TEXT,
   general_notes TEXT,
+  patient_note TEXT,
+  study_requests TEXT,
   -- Correction tracking fields
   is_corrected BOOLEAN DEFAULT FALSE,
   corrected_at TIMESTAMP WITH TIME ZONE,

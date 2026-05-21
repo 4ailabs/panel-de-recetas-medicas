@@ -238,7 +238,9 @@ export class SupabaseService {
           doctor_id: doctorId,
           prescription_date: prescriptionData.dateTime,
           next_appointment: prescriptionData.nextAppointment,
-          general_notes: prescriptionData.generalNotes
+          general_notes: prescriptionData.generalNotes,
+          patient_note: prescriptionData.patientNote || null,
+          study_requests: prescriptionData.studyRequests || null
         })
         .select('id')
         .single();
@@ -481,6 +483,8 @@ export class SupabaseService {
       medications,
       supplements,
       generalNotes: data.general_notes || '',
+      patientNote: data.patient_note || '',
+      studyRequests: data.study_requests || '',
       nextAppointment: data.next_appointment,
       patientDbId: data.patients.id,
       doctorDbId: data.doctors.id,
