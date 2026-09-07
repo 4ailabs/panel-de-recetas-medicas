@@ -25,10 +25,19 @@ export default async function handler(req, res) {
     .single();
 
   if (error || !prescription) {
-    return res.status(404).send(renderHTML(null, `Receta con folio "${folio}" no encontrada.`));
+    return res.status(404).send(renderHTML(null, `Receta con folio "${escapeHtml(folio)}" no encontrada.`));
   }
 
   return res.status(200).send(renderHTML(prescription, null));
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function renderHTML(rx, errorMsg) {
@@ -67,12 +76,12 @@ function renderHTML(rx, errorMsg) {
 
   const meds = (rx.prescription_medications || [])
     .sort((a, b) => a.item_number - b.item_number)
-    .map(m => `<tr><td>${m.item_number}</td><td>${m.medication_name}</td><td>${m.dosage || ''}</td><td>${m.duration || ''}</td></tr>`)
+    .map(m => `<tr><td>${escapeHtml(m.item_number)}</td><td>${escapeHtml(m.medication_name)}</td><td>${escapeHtml(m.dosage || '')}</td><td>${escapeHtml(m.duration || '')}</td></tr>`)
     .join('');
 
   const supplements = (rx.prescription_supplements || [])
     .sort((a, b) => a.item_number - b.item_number)
-    .map(s => `<tr><td>${s.item_number}</td><td>${s.supplement_name}</td><td>${s.dosage || ''}</td><td>${s.duration || ''}</td><td>${s.instructions || ''}</td></tr>`)
+    .map(s => `<tr><td>${escapeHtml(s.item_number)}</td><td>${escapeHtml(s.supplement_name)}</td><td>${escapeHtml(s.dosage || '')}</td><td>${escapeHtml(s.duration || '')}</td><td>${escapeHtml(s.instructions || '')}</td></tr>`)
     .join('');
 
   return `<!DOCTYPE html>
@@ -80,7 +89,7 @@ function renderHTML(rx, errorMsg) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Receta Verificada - ${rx.prescription_id}</title>
+  <title>Receta Verificada - ${escapeHtml(rx.prescription_id)}</title>
   <style>${getStyles()}</style>
 </head>
 <body>
@@ -96,8 +105,8 @@ function renderHTML(rx, errorMsg) {
       <p>Esta receta fue emitida por ${doctorName} y se encuentra registrada en el sistema.</p>
     </div>
     <div class="details">
-      <p><strong>Folio:</strong> ${rx.prescription_id}</p>
-      <p><strong>Paciente:</strong> ${rx.patients?.name || 'N/D'}</p>
+      <p><strong>Folio:</strong> ${escapeHtml(rx.prescription_id)}</p>
+      <p><strong>Paciente:</strong> ${escapeHtml(rx.patients?.name || 'N/D')}</p>
       <p><strong>Fecha:</strong> ${date}</p>
     </div>
     ${meds ? `
