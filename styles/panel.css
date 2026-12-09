@@ -163,6 +163,7 @@ textarea.pc-f { height: auto; min-height: 76px; padding: 9px 10px; resize: verti
 .pc-pt { display: grid; grid-template-columns: 2fr .7fr 1fr 1.45fr; gap: calc(var(--mm) * 4); padding: calc(var(--mm) * 4) 0 calc(var(--mm) * 3.6); border-bottom: calc(var(--mm) * .2) solid #CBD3CE; }
 .pc-pt span { display: block; font-family: 'Source Sans 3', sans-serif; font-size: calc(var(--mm) * 2.7); color: #5F6D6A; letter-spacing: .02em; margin-bottom: calc(var(--mm) * .4); }
 .pc-pt > div { font-size: calc(var(--mm) * 3.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-pt > div:first-child { white-space: normal; overflow: visible; line-height: 1.42; }
 .pc-rx { grid-column: 1; font-size: calc(var(--mm) * 6.5); line-height: 1; color: #8A9693; font-weight: 400; margin-top: calc(var(--mm) * 5.6); padding-left: calc(var(--mm) * .5); }
 .pc-body { grid-column: 2; padding-top: calc(var(--mm) * 7); padding-left: calc(var(--mm) * 1); min-height: 0; overflow: visible; }
 .pc-body ol { list-style: none; counter-reset: rx; }

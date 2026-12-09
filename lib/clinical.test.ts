@@ -118,3 +118,34 @@ describe('formatPhoneMX', () => {
     expect(formatPhoneMX('+52 55 1234')).toBe('+52 55 1234');
   });
 });
+
+import { nameSearchPatterns } from './clinical';
+
+describe('nameSearchPatterns', () => {
+  it('makes one accent-insensitive pattern per word', () => {
+    expect(nameSearchPatterns('Maria Nunez')).toEqual(['%m_r__%', '%__ñ_z%'.replace('ñ', '_')]);
+  });
+  it('matches accented names in either direction', () => {
+    const toRegex = (p: string) => new RegExp('^' + p.replace(/%/g, '.*').replace(/_/g, '.') + '$', 'i');
+    const pats = nameSearchPatterns('laura rios');
+    expect(pats.every((p) => toRegex(p).test('Laura Méndez Ríos'))).toBe(true);
+    expect(nameSearchPatterns('María Núñez').every((p) => toRegex(p).test('Maria Nunez'))).toBe(true);
+  });
+  it('escapes LIKE wildcards typed by the user', () => {
+    expect(nameSearchPatterns('50%')).toEqual(['%50\\%%']);
+  });
+  it('ignores empty input', () => {
+    expect(nameSearchPatterns('   ')).toEqual([]);
+  });
+});
+
+import { sameName } from './clinical';
+
+describe('sameName', () => {
+  it('treats accents, case and extra spaces as the same name', () => {
+    expect(sameName('  maria   NUÑEZ ', 'María Núñez')).toBe(true);
+  });
+  it('does not match a different person', () => {
+    expect(sameName('María Núñez', 'María Núñez Ortiz')).toBe(false);
+  });
+});

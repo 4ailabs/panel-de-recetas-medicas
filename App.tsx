@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentType, PrescriptionWithIds } from './types';
 import { DOCUMENT_TYPE_LABELS } from './types';
 import { supabaseService, type PatientSummary } from './services/supabaseService';
@@ -60,14 +60,18 @@ const App: React.FC<AppProps> = ({ onSignOut }) => {
     setFolio(newFolio(d.documentType));
   }, []);
 
+  // Paciente cuya última consulta se pidió más recientemente; respuestas de otro paciente se ignoran.
+  const lastFor = useRef<string | null>(null);
   const refreshLast = useCallback(async (p: PatientSummary) => {
+    lastFor.current = p.id;
     setLoadingLast(true);
     try {
-      setLast(await supabaseService.getLastPrescription(p.patientId));
+      const result = await supabaseService.getLastPrescription(p.patientId);
+      if (lastFor.current === p.id) setLast(result);
     } catch {
-      setLast(null);
+      if (lastFor.current === p.id) setLast(null);
     } finally {
-      setLoadingLast(false);
+      if (lastFor.current === p.id) setLoadingLast(false);
     }
   }, []);
 
@@ -155,8 +159,9 @@ const App: React.FC<AppProps> = ({ onSignOut }) => {
     setSaving(false);
 
     if (!result.ok) {
-      // El formulario se conserva para reintentar.
-      setNotice({ kind: 'error', text: `${result.message} El documento no se perdió: puedes intentar de nuevo.` });
+      // El formulario se conserva para reintentar, con folio nuevo: el anterior pudo quedar registrado.
+      setFolio(newFolio(draft.documentType));
+      setNotice({ kind: 'error', text: `${result.message} Lo que escribiste sigue aquí: puedes intentar de nuevo.` });
       return;
     }
 
@@ -167,11 +172,12 @@ const App: React.FC<AppProps> = ({ onSignOut }) => {
       pdfFailed = true;
     }
     const label = DOCUMENT_TYPE_LABELS[toSave.documentType || 'receta'];
+    const warning = result.warning ? ` ${result.warning}` : '';
     setNotice({
-      kind: pdfFailed ? 'error' : 'ok',
+      kind: pdfFailed || warning ? 'error' : 'ok',
       text: pdfFailed
-        ? `Se guardó con folio ${toSave.prescriptionId}, pero el PDF no se pudo generar. Descárgalo desde el historial.`
-        : `${label}: se guardó con folio ${toSave.prescriptionId} y se descargó el PDF.`,
+        ? `Se guardó con folio ${toSave.prescriptionId}, pero el PDF no se pudo generar. Descárgalo desde el historial.${warning}`
+        : `${label}: se guardó con folio ${toSave.prescriptionId} y se descargó el PDF.${warning}`,
     });
     const updated = { ...patient, prescriptionCount: patient.prescriptionCount + 1 /* la corrección también es un documento */, lastVisit: toSave.dateTime };
     setPatient(updated);
@@ -256,12 +262,20 @@ const App: React.FC<AppProps> = ({ onSignOut }) => {
           )}
 
           <PatientCard
+            key={patient?.id || 'none'}
             patient={patient}
             last={correcting ? null : last}
             loadingLast={loadingLast}
             onOpenHistory={() => setHistoryOpen(true)}
             onRepeat={repeat}
             onNewPatient={() => setNewPatientName('')}
+            onEditDetails={async ({ age, dob }) => {
+              if (!patient) return;
+              await supabaseService.updatePatientDetails(patient.id, { age, dob });
+              // Con fecha de nacimiento, la edad se calcula al día de hoy.
+              const fresh = (await supabaseService.findPatients(patient.patientId)).find((p) => p.id === patient.id);
+              setPatient(fresh ? { ...fresh } : { ...patient, age, dob });
+            }}
           />
 
           {correcting && (
@@ -371,9 +385,10 @@ const App: React.FC<AppProps> = ({ onSignOut }) => {
         initialName={newPatientName || ''}
         onClose={() => setNewPatientName(null)}
         onCreated={(p) => {
+          const isNew = p.prescriptionCount === 0 && !p.lastVisit;
           setNewPatientName(null);
           choosePatient(p);
-          setNotice({ kind: 'ok', text: `Expediente ${p.patientId} creado para ${p.name}.` });
+          if (isNew) setNotice({ kind: 'ok', text: `Expediente ${p.patientId} creado para ${p.name}.` });
         }}
       />
 

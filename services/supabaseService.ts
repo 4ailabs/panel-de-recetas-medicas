@@ -7,7 +7,9 @@ import type {
   PrescriptionWithIds,
   SOAPData,
 } from '../types';
-import { buildPatientId, docTypeFromFolio, escapeLike, nextPatientSeq } from '../lib/clinical';
+import { buildPatientId, docTypeFromFolio, escapeLike, nameSearchPatterns, nextPatientSeq } from '../lib/clinical';
+
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export type { SOAPData, PrescriptionWithIds };
 
@@ -21,7 +23,9 @@ export interface PatientSummary {
   lastVisit: string | null; // ISO
 }
 
-export type SaveResult = { ok: true; prescriptionDbId: string } | { ok: false; message: string };
+export type SaveResult =
+  | { ok: true; prescriptionDbId: string; warning?: string }
+  | { ok: false; message: string };
 
 const PG_UNIQUE_VIOLATION = '23505';
 
@@ -63,16 +67,21 @@ export class SupabaseService {
   async findPatients(query: string): Promise<PatientSummary[]> {
     const q = query.trim();
     if (q.length < 2) return [];
-    const pattern = `%${escapeLike(q)}%`;
+    // Nombre: un filtro por palabra, sin importar acentos ni el orden de los apellidos.
+    let byNameQuery = supabase.from('patients').select(PATIENT_SELECT);
+    for (const p of nameSearchPatterns(q)) byNameQuery = byNameQuery.ilike('name', p);
     const [byName, byId] = await Promise.all([
-      supabase.from('patients').select(PATIENT_SELECT).ilike('name', pattern).limit(20),
-      supabase.from('patients').select(PATIENT_SELECT).ilike('patient_id', pattern).limit(20),
+      byNameQuery.limit(60),
+      supabase.from('patients').select(PATIENT_SELECT).ilike('patient_id', `%${escapeLike(q)}%`).limit(20),
     ]);
     if (byName.error) throw new Error('No se pudo buscar pacientes. Revisa tu conexión.');
     if (byId.error) throw new Error('No se pudo buscar pacientes. Revisa tu conexión.');
 
+    // Los patrones aceptan cualquier vocal; aquí se deja solo lo que coincide sin acentos.
+    const words = fold(q).split(/\s+/).filter(Boolean);
+    const nameRows = (byName.data || []).filter((r: any) => words.every((w) => fold(r.name).includes(w)));
     const seen = new Map<string, PatientSummary>();
-    for (const row of [...(byName.data || []), ...(byId.data || [])]) {
+    for (const row of [...nameRows, ...(byId.data || [])]) {
       if (!seen.has(row.id)) seen.set(row.id, toSummary(row));
     }
     return [...seen.values()]
@@ -168,6 +177,9 @@ export class SupabaseService {
         })
         .select('id')
         .single();
+      if (rxError?.code === PG_UNIQUE_VIOLATION) {
+        throw new Error(`Ya existe un documento con el folio ${data.prescriptionId}; revisa el historial antes de volver a guardar.`);
+      }
       if (rxError || !rx) throw new Error('No se pudo guardar el documento.');
       prescriptionDbId = rx.id;
 
@@ -215,11 +227,18 @@ export class SupabaseService {
 
       return { ok: true, prescriptionDbId: rx.id };
     } catch (e) {
+      const message = e instanceof Error ? e.message : 'No se pudo guardar el documento.';
       if (prescriptionDbId) {
         // Sin transacciones en el cliente: deshacer el documento a medias (los hijos caen en cascada).
-        await supabase.from('prescriptions').delete().eq('id', prescriptionDbId);
+        const { error } = await supabase.from('prescriptions').delete().eq('id', prescriptionDbId);
+        if (error) {
+          return {
+            ok: false,
+            message: `${message} El documento ${data.prescriptionId} quedó guardado a medias; revísalo en el historial.`,
+          };
+        }
       }
-      return { ok: false, message: e instanceof Error ? e.message : 'No se pudo guardar el documento.' };
+      return { ok: false, message };
     }
   }
 
@@ -243,7 +262,8 @@ export class SupabaseService {
         .eq('id', originalPrescriptionDbId),
     ]);
     if (link.error || mark.error) {
-      return { ok: false, message: 'La corrección se guardó, pero no se pudo marcar la receta original como sustituida.' };
+      // La versión nueva ya existe: no se debe volver a guardar.
+      return { ...saved, warning: 'La corrección se guardó, pero no se pudo marcar el documento original como sustituido. Revísalo en el historial.' };
     }
     return saved;
   }

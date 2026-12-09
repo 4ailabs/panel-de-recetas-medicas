@@ -88,3 +88,22 @@ export function formatPhoneMX(raw: string): string {
     ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}`
     : `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
 }
+
+/**
+ * Un patrón ILIKE por palabra en el que vocales, n y ñ (con o sin acento) valen cualquier letra,
+ * para que "Maria Nunez" encuentre "María Núñez" y "Laura Rios" encuentre "Laura Méndez Ríos".
+ */
+export function nameSearchPatterns(q: string): string[] {
+  return q
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => `%${escapeLike(w).replace(/[aeiouáéíóúüàèìòùnñ]/g, '_')}%`);
+}
+
+/** Mismo nombre ignorando acentos, mayúsculas y espacios. */
+export function sameName(a: string, b: string): boolean {
+  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+  return norm(a) === norm(b);
+}

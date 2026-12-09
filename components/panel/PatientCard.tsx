@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { PatientSummary } from '../../services/supabaseService';
 import type { PrescriptionWithIds } from '../../types';
 import { DOCUMENT_TYPE_LABELS } from '../../types';
@@ -11,6 +11,7 @@ interface Props {
   onOpenHistory: () => void;
   onRepeat: (p: PrescriptionWithIds) => void;
   onNewPatient: () => void;
+  onEditDetails: (d: { age: string; dob: string }) => Promise<void>;
 }
 
 const longDate = (iso: string) =>
@@ -28,7 +29,12 @@ export function summarize(p: PrescriptionWithIds): string {
   return text.length > 90 ? `${text.slice(0, 90)}…` : text;
 }
 
-const PatientCard: React.FC<Props> = ({ patient, last, loadingLast, onOpenHistory, onRepeat, onNewPatient }) => {
+const PatientCard: React.FC<Props> = ({ patient, last, loadingLast, onOpenHistory, onRepeat, onNewPatient, onEditDetails }) => {
+  const [editing, setEditing] = useState(false);
+  const [age, setAge] = useState('');
+  const [dob, setDob] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   if (!patient) {
     return (
       <div className="pc-placeholder">
@@ -65,6 +71,54 @@ const PatientCard: React.FC<Props> = ({ patient, last, loadingLast, onOpenHistor
               <dd>{patient.patientId}</dd>
             </div>
           </dl>
+          {!editing ? (
+            <button
+              type="button"
+              className="pc-btn pc-link"
+              style={{ fontSize: 13.5 }}
+              onClick={() => {
+                setAge(patient.age);
+                setDob(patient.dob);
+                setError('');
+                setEditing(true);
+              }}
+            >
+              Corregir edad o nacimiento
+            </button>
+          ) : (
+            <form
+              style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end', marginTop: 10 }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                setError('');
+                try {
+                  await onEditDetails({ age, dob });
+                  setEditing(false);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'No se pudieron guardar los datos.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <label style={{ display: 'flex', flexDirection: 'column', fontSize: 13, color: 'var(--pc-ink-3)' }}>
+                Nacimiento
+                <input className="pc-f" type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDob(e.target.value)} />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', fontSize: 13, color: 'var(--pc-ink-3)', width: 80 }}>
+                Edad
+                <input className="pc-f" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+              </label>
+              <button type="submit" className="pc-btn pc-primary" disabled={busy}>
+                {busy ? 'Guardando…' : 'Guardar'}
+              </button>
+              <button type="button" className="pc-btn pc-quiet" onClick={() => setEditing(false)}>
+                Cancelar
+              </button>
+              {error && <p className="pc-err" role="alert" style={{ flexBasis: '100%', margin: 0, color: 'var(--pc-danger)' }}>{error}</p>}
+            </form>
+          )}
         </div>
         <button type="button" className="pc-btn" onClick={onOpenHistory} disabled={count === 0}>
           {count === 0 ? 'Sin consultas previas' : `Historial, ${count} ${count === 1 ? 'consulta' : 'consultas'}`}

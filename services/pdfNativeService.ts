@@ -212,15 +212,20 @@ function drawHeader(ctx: Ctx): number {
   const unit = (RIGHT - (MX + COL) - gap * 3) / fr.reduce((a, b) => a + b, 0);
   let x = MX + COL;
   const y0 = ruleY + 4;
+  let valueLines = 1;
   s.fields.forEach((f, i) => {
     const w = fr[i] * unit;
     font(ctx, 'sans', 'normal', 2.7, C.label);
     line(ctx, f.label, x, y0, 2.7, 1.2);
     font(ctx, 'serif', 'normal', 3.8, C.ink);
-    line(ctx, fit(ctx, f.value, w), x, y0 + 2.7 * 1.2 + 0.4, 3.8, 1.42);
+    // El nombre del paciente va completo (hasta dos líneas); los demás datos caben en una.
+    const lines = i === 0 ? wrap(ctx, f.value, w) : [f.value];
+    const shown = lines.length > 2 ? [lines[0], fit(ctx, lines.slice(1).join(' '), w)] : lines;
+    shown.forEach((l, j) => line(ctx, i === 0 ? l : fit(ctx, l, w), x, y0 + 2.7 * 1.2 + 0.4 + j * 3.8 * 1.42, 3.8, 1.42));
+    valueLines = Math.max(valueLines, shown.length);
     x += w + gap;
   });
-  const bottom = y0 + 2.7 * 1.2 + 0.4 + 3.8 * 1.42 + 3.6;
+  const bottom = y0 + 2.7 * 1.2 + 0.4 + valueLines * 3.8 * 1.42 + 3.6;
   rule(ctx, MX + COL, bottom, RIGHT, 0.2, C.rule);
   return bottom;
 }
