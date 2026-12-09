@@ -75,3 +75,25 @@ export function buildSheet(data: PrescriptionData, studyOrder?: StudyOrder | nul
     footer: [doctor.clinicAddress.trim(), phone ? `Tel. ${formatPhoneMX(phone)}` : ''].filter(Boolean),
   };
 }
+
+const FILE_LABELS: Record<DocumentType, string> = {
+  receta: 'Receta',
+  nota: 'Nota medica',
+  nutricion: 'Plan nutricional',
+  estudios: 'Solicitud de estudios',
+};
+
+const fileSafe = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’]/g, '')
+    .replace(/[^A-Za-z0-9 ]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, '_');
+
+/** Receta-Laura_Mendez_Rios-09-12-2026.pdf */
+export function pdfFileName(type: DocumentType, patientName: string, iso: string): string {
+  const date = formatDateMX(iso).replace(/\//g, '-');
+  return `${fileSafe(FILE_LABELS[type])}-${fileSafe(patientName) || 'Paciente'}-${date}.pdf`;
+}

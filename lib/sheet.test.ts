@@ -83,3 +83,19 @@ describe('buildSheet', () => {
     expect(buildSheet({ ...base, patient: { ...base.patient, age: '' } }).fields[1]).toEqual({ label: 'Edad', value: '' });
   });
 });
+
+import { pdfFileName } from './sheet';
+
+describe('pdfFileName', () => {
+  it('names the file by type, patient and Mexico City date', () => {
+    expect(pdfFileName('receta', 'Laura Méndez Ríos', '2026-12-09T20:00:00Z')).toBe('Receta-Laura_Mendez_Rios-09-12-2026.pdf');
+    expect(pdfFileName('estudios', 'José Peña', '2026-12-10T03:00:00Z')).toBe('Solicitud_de_estudios-Jose_Pena-09-12-2026.pdf');
+    expect(pdfFileName('nota', 'Ana', '2026-12-09T20:00:00Z')).toBe('Nota_medica-Ana-09-12-2026.pdf');
+  });
+  it('strips characters that are unsafe in file names', () => {
+    expect(pdfFileName('nutricion', 'Ana / O\'Brien: "x"', '2026-12-09T20:00:00Z')).toBe('Plan_nutricional-Ana_OBrien_x-09-12-2026.pdf');
+  });
+  it('falls back to Paciente when the name is empty', () => {
+    expect(pdfFileName('receta', '  ', '2026-12-09T20:00:00Z')).toBe('Receta-Paciente-09-12-2026.pdf');
+  });
+});

@@ -1,526 +1,430 @@
-import jsPDF from 'jspdf';
-import { PrescriptionData } from '../types';
+import { jsPDF } from 'jspdf';
+import type { PrescriptionData } from '../types';
+import type { StudyGroup, StudyOrder } from '../lib/studies';
+import { STUDY_GROUP_LABELS } from '../lib/studies';
+import { buildSheet, type SheetModel } from '../lib/sheet';
 
-// PDF Configuration
-const PAGE_WIDTH = 210; // A4 width in mm
-const PAGE_HEIGHT = 297; // A4 height in mm
-const MARGIN = 15;
-const CONTENT_WIDTH = PAGE_WIDTH - (MARGIN * 2);
-const FOOTER_HEIGHT = 45; // Reserved space for footer
-const USABLE_HEIGHT = PAGE_HEIGHT - MARGIN - FOOTER_HEIGHT;
+/*
+ * PDF tamaño carta con las mismas medidas que la vista previa (styles/panel.css, 1 mm = 1 mm).
+ * Texto vectorial con Source Serif 4 incrustada; si no carga, Times.
+ */
 
-// Helper function to load image as base64
-const loadImageAsBase64 = async (url: string, timeout: number = 5000): Promise<string | null> => {
-  if (!url) return null;
+const W = 215.9;
+const H = 279.4;
+const MT = 16;
+const MX = 18;
+const MB = 12;
+const COL = 26;
+const X0 = MX;
+const XC = MX + COL + 1; // inicio del cuerpo (columna 2 + 1 mm)
+const RIGHT = W - MX;
+const BODY_W = RIGHT - XC;
+const PT = 72 / 25.4; // mm → pt
 
+const C = {
+  ink: '#1E2725',
+  head: '#33403D',
+  soft: '#4F5D5A',
+  label: '#5F6D6A',
+  dose: '#38443F',
+  rule: '#CBD3CE',
+};
+
+type Style = 'normal' | 'bold' | 'italic';
+
+interface Ctx {
+  pdf: jsPDF;
+  serif: string;
+  s: SheetModel;
+  logo: { data: string; w: number; h: number } | null;
+  signature: { data: string; w: number; h: number } | null;
+  rx: { data: string; w: number; h: number } | null;
+  y: number;
+  limit: number;
+  bodyTop: number;
+}
+
+// ───────── recursos ─────────
+
+const FONT_FILES: [Style, string][] = [
+  ['normal', 'SourceSerif4-Regular.ttf'],
+  ['bold', 'SourceSerif4-Semibold.ttf'],
+  ['italic', 'SourceSerif4-It.ttf'],
+];
+
+function toBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+async function embedSerif(pdf: jsPDF): Promise<string> {
   try {
-    const controller = new AbortController();
-    const id = setTimeout(() => controller.abort(), timeout);
+    const files = await Promise.all(
+      FONT_FILES.map(async ([style, file]) => {
+        const r = await fetch(`/fonts/${file}`);
+        if (!r.ok) throw new Error(file);
+        return [style, file, toBase64(await r.arrayBuffer())] as const;
+      }),
+    );
+    for (const [style, file, data] of files) {
+      pdf.addFileToVFS(file, data);
+      pdf.addFont(file, 'SourceSerif', style);
+    }
+    return 'SourceSerif';
+  } catch {
+    return 'times';
+  }
+}
 
-    const response = await fetch(url, { signal: controller.signal });
-    clearTimeout(id);
-
-    if (!response.ok) throw new Error(`Fetch failed with status ${response.status}`);
-
-    const blob = await response.blob();
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = () => reject(new Error('FileReader error'));
-      reader.readAsDataURL(blob);
+async function loadImage(url: string, timeout = 6000): Promise<{ data: string; w: number; h: number } | null> {
+  if (!url) return null;
+  try {
+    let data = url;
+    if (!url.startsWith('data:')) {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), timeout);
+      const r = await fetch(url, { signal: controller.signal });
+      clearTimeout(t);
+      if (!r.ok) return null;
+      const blob = await r.blob();
+      data = await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onloadend = () => resolve(fr.result as string);
+        fr.onerror = () => reject(new Error('lectura'));
+        fr.readAsDataURL(blob);
+      });
+    }
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error('imagen'));
+      i.src = data;
     });
-  } catch (error) {
-    console.error(`Error loading image from ${url}:`, error);
+    // Se normaliza a PNG para que jsPDF acepte cualquier formato de origen (webp, etc.).
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    g.drawImage(img, 0, 0);
+    return { data: canvas.toDataURL('image/png'), w: img.naturalWidth, h: img.naturalHeight };
+  } catch {
     return null;
   }
-};
+}
 
-
-
-// Format date for display
-const formatDateTime = (dateTimeStr: string): string => {
+/** El signo ℞ no existe en Source Serif 4: se dibuja con la fuente del navegador, como en la vista previa. */
+function renderRx(): { data: string; w: number; h: number } | null {
   try {
-    const date = new Date(dateTimeStr);
-    return date.toLocaleString('es-MX', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    const px = 240;
+    const canvas = document.createElement('canvas');
+    canvas.width = px;
+    canvas.height = px;
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    g.font = `400 ${px * 0.8}px 'Source Serif 4', Georgia, serif`;
+    g.fillStyle = '#8A9693';
+    g.textBaseline = 'top';
+    g.fillText('℞', 0, px * 0.05);
+    const width = Math.ceil(g.measureText('℞').width);
+    const out = document.createElement('canvas');
+    out.width = width;
+    out.height = px;
+    out.getContext('2d')!.drawImage(canvas, 0, 0);
+    return { data: out.toDataURL('image/png'), w: width, h: px };
   } catch {
-    return dateTimeStr;
+    return null;
   }
-};
+}
 
-// Format date of birth
-const formatDOB = (dobStr: string): string => {
-  if (!dobStr) return 'N/D';
-  try {
-    const [year, month, day] = dobStr.split('-');
-    if (year && month && day) {
-      return `${day}/${month}/${year}`;
-    }
-    return dobStr;
-  } catch {
-    return dobStr;
+// ───────── primitivas ─────────
+
+function font(ctx: Ctx, family: 'serif' | 'sans', style: Style, sizeMm: number, color: string) {
+  const fam = family === 'serif' ? ctx.serif : 'helvetica';
+  const st = fam === 'helvetica' && style === 'italic' ? 'oblique' : style;
+  ctx.pdf.setFont(fam, st);
+  ctx.pdf.setFontSize(sizeMm * PT);
+  ctx.pdf.setTextColor(color);
+}
+
+/** Texto con interlineado CSS: y es el borde superior de la caja de línea. */
+function line(ctx: Ctx, text: string, x: number, y: number, sizeMm: number, lh: number, align: 'left' | 'right' | 'center' = 'left') {
+  ctx.pdf.text(text, x, y + (sizeMm * lh - sizeMm) / 2 + sizeMm * 0.08, { baseline: 'top', align });
+}
+
+function wrap(ctx: Ctx, text: string, width: number): string[] {
+  return text
+    .split('\n')
+    .flatMap((p) => (p.trim() ? (ctx.pdf.splitTextToSize(p, width) as string[]) : ['']));
+}
+
+function rule(ctx: Ctx, x1: number, y: number, x2: number, width: number, color: string) {
+  ctx.pdf.setDrawColor(color);
+  ctx.pdf.setLineWidth(width);
+  ctx.pdf.line(x1, y, x2, y);
+}
+
+function fit(ctx: Ctx, text: string, width: number): string {
+  if (ctx.pdf.getTextWidth(text) <= width) return text;
+  let t = text;
+  while (t.length > 1 && ctx.pdf.getTextWidth(`${t}…`) > width) t = t.slice(0, -1);
+  return `${t}…`;
+}
+
+// ───────── partes fijas de cada hoja ─────────
+
+const FOOT_LINE = H - MB - (3 + 2.9 * 1.45);
+const SIG_LINE = FOOT_LINE - 6 - 3 * 1.42 - 3.6 * 1.42 - 1.6;
+const SIG_IMG_MAX = 18;
+const BODY_LIMIT = SIG_LINE - SIG_IMG_MAX - 5; // se reserva el lugar de la firma en todas las hojas
+
+function drawHeader(ctx: Ctx): number {
+  const { pdf, s } = ctx;
+  const nameH = 5.6 * 1.2;
+  const credH = s.credentials.length * 3.3 * 1.45;
+  const docH = nameH + 1.2 + credH;
+  const logoW = 20;
+  const logoH = ctx.logo ? (logoW * ctx.logo.h) / ctx.logo.w : 0;
+  const rowH = Math.max(docH, logoH);
+
+  if (ctx.logo) pdf.addImage(ctx.logo.data, 'PNG', X0, MT + (rowH - logoH) / 2, logoW, logoH);
+
+  let y = MT + (rowH - docH) / 2;
+  font(ctx, 'serif', 'normal', 5.6, C.head);
+  line(ctx, s.doctorName, XC, y, 5.6, 1.2);
+  y += nameH + 1.2;
+  font(ctx, 'serif', 'normal', 3.3, C.soft);
+  for (const c of s.credentials) {
+    line(ctx, c, XC, y, 3.3, 1.45);
+    y += 3.3 * 1.45;
   }
-};
 
-// Helper to get image dimensions
-const getImageDimensions = (base64: string): Promise<{ width: number, height: number }> => {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve({ width: img.width, height: img.height });
-    img.onerror = reject;
-    img.src = base64;
+  const ruleY = MT + rowH + 6;
+  rule(ctx, X0, ruleY, RIGHT, 0.35, C.head);
+
+  // Paciente / Edad / Fecha / Folio — mismas proporciones que la vista previa
+  const fr = [2, 0.7, 1, 1.45];
+  const gap = 4;
+  const unit = (RIGHT - (MX + COL) - gap * 3) / fr.reduce((a, b) => a + b, 0);
+  let x = MX + COL;
+  const y0 = ruleY + 4;
+  s.fields.forEach((f, i) => {
+    const w = fr[i] * unit;
+    font(ctx, 'sans', 'normal', 2.7, C.label);
+    line(ctx, f.label, x, y0, 2.7, 1.2);
+    font(ctx, 'serif', 'normal', 3.8, C.ink);
+    line(ctx, fit(ctx, f.value, w), x, y0 + 2.7 * 1.2 + 0.4, 3.8, 1.42);
+    x += w + gap;
   });
-};
+  const bottom = y0 + 2.7 * 1.2 + 0.4 + 3.8 * 1.42 + 3.6;
+  rule(ctx, MX + COL, bottom, RIGHT, 0.2, C.rule);
+  return bottom;
+}
 
-// Draw patient information box
-const drawPatientInfo = (pdf: jsPDF, data: PrescriptionData, yPos: number): number => {
-  // Title
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(10);
-  pdf.setTextColor(50, 50, 50);
-  pdf.text('DATOS DEL PACIENTE', MARGIN, yPos);
-  yPos += 6;
+function drawFooter(ctx: Ctx, page: number, total: number) {
+  rule(ctx, X0, FOOT_LINE, RIGHT, 0.2, C.rule);
+  font(ctx, 'sans', 'normal', 2.9, C.soft);
+  const y = FOOT_LINE + 3;
+  const [address, phone] = ctx.s.footer;
+  if (address) line(ctx, address, X0, y, 2.9, 1.45);
+  if (phone) line(ctx, phone, RIGHT, y, 2.9, 1.45, 'right');
+  if (total > 1) line(ctx, `Hoja ${page} de ${total}`, W / 2 + 22, y, 2.9, 1.45, 'center');
+}
 
-  // Thin line under title
-  pdf.setDrawColor(200, 200, 200);
-  pdf.setLineWidth(0.5);
-  pdf.line(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos);
-  yPos += 5;
-
-  // Patient data in two columns
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9);
-  pdf.setTextColor(60, 60, 60);
-
-  const leftColumn = [];
-  const rightColumn = [];
-
-  if (data.patient.name) {
-    leftColumn.push({ label: 'Nombre:', value: data.patient.name });
-  }
-  if (data.patient.age) {
-    leftColumn.push({ label: 'Edad:', value: `${data.patient.age} años` });
-  }
-  if (data.patient.patientId) {
-    rightColumn.push({ label: 'Expediente:', value: data.patient.patientId });
-  }
-  if (data.patient.dob) {
-    rightColumn.push({ label: 'F. Nacimiento:', value: formatDOB(data.patient.dob) });
-  }
-
-  const maxRows = Math.max(leftColumn.length, rightColumn.length);
-  const midPoint = PAGE_WIDTH / 2;
-
-  for (let i = 0; i < maxRows; i++) {
-    if (leftColumn[i]) {
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(leftColumn[i].label, MARGIN, yPos);
-      pdf.setFont('helvetica', 'normal');
-      pdf.text(leftColumn[i].value, MARGIN + 20, yPos);
+function drawSignature(ctx: Ctx) {
+  const cx = RIGHT - 36;
+  if (ctx.signature) {
+    let h = SIG_IMG_MAX;
+    let w = (h * ctx.signature.w) / ctx.signature.h;
+    if (w > 72) {
+      w = 72;
+      h = (w * ctx.signature.h) / ctx.signature.w;
     }
+    ctx.pdf.addImage(ctx.signature.data, 'PNG', cx - w / 2, SIG_LINE - 1 - h, w, h);
+  }
+  rule(ctx, RIGHT - 72, SIG_LINE, RIGHT, 0.25, C.head);
+  font(ctx, 'serif', 'normal', 3.6, C.head);
+  line(ctx, ctx.s.doctorName, cx, SIG_LINE + 1.6, 3.6, 1.42, 'center');
+  if (ctx.s.credentials[1]) {
+    font(ctx, 'serif', 'normal', 3, C.label);
+    line(ctx, ctx.s.credentials[1], cx, SIG_LINE + 1.6 + 3.6 * 1.42, 3, 1.42, 'center');
+  }
+}
 
-    if (rightColumn[i]) {
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(rightColumn[i].label, midPoint, yPos);
-      pdf.setFont('helvetica', 'normal');
-      pdf.text(rightColumn[i].value, midPoint + 28, yPos);
+// ───────── flujo del cuerpo con paginación ─────────
+
+function newPage(ctx: Ctx) {
+  ctx.pdf.addPage('letter', 'portrait');
+  ctx.bodyTop = drawHeader(ctx);
+  ctx.y = ctx.bodyTop + 7;
+}
+
+/** Garantiza h mm libres; si no caben, pasa a una hoja nueva. */
+function ensure(ctx: Ctx, h: number) {
+  if (ctx.y + h > ctx.limit) newPage(ctx);
+}
+
+function paragraph(ctx: Ctx, text: string, x: number, width: number, sizeMm: number, style: Style, color: string) {
+  const lh = sizeMm * 1.42;
+  font(ctx, 'serif', style, sizeMm, color);
+  for (const l of wrap(ctx, text, width)) {
+    ensure(ctx, lh);
+    font(ctx, 'serif', style, sizeMm, color); // la hoja nueva cambia la fuente activa
+    line(ctx, l, x, ctx.y, sizeMm, 1.42);
+    ctx.y += lh;
+  }
+}
+
+function drawTreatment(ctx: Ctx) {
+  const { s } = ctx;
+  if (s.title) {
+    font(ctx, 'serif', 'normal', 5.2, C.head);
+    line(ctx, s.title, XC, ctx.y, 5.2, 1.42);
+    ctx.y += 5.2 * 1.42 + 4;
+  }
+
+  s.items.forEach((it, i) => {
+    font(ctx, 'serif', 'bold', 4.2, C.ink);
+    const nameLines = wrap(ctx, it.name, BODY_W - (it.tag ? 20 : 0));
+    font(ctx, 'serif', 'normal', 3.9, C.dose);
+    const doseLines = it.dose ? wrap(ctx, it.dose, BODY_W) : [];
+    const h = nameLines.length * 4.2 * 1.42 + doseLines.length * 3.9 * 1.42;
+    ensure(ctx, Math.min(h, 4.2 * 1.42 + 3.9 * 1.42)); // nombre y primera línea de dosis juntos
+
+    font(ctx, 'serif', 'normal', 3.9, C.label);
+    line(ctx, `${i + 1}.`, XC - 2, ctx.y + 0.3, 3.9, 1.42, 'right');
+    nameLines.forEach((l, j) => {
+      font(ctx, 'serif', 'bold', 4.2, C.ink);
+      line(ctx, l, XC, ctx.y, 4.2, 1.42);
+      if (j === nameLines.length - 1 && it.tag) {
+        const tx = XC + ctx.pdf.getTextWidth(l) + 1.6;
+        font(ctx, 'serif', 'normal', 3.2, C.label);
+        line(ctx, it.tag, tx, ctx.y + 0.9, 3.2, 1.42);
+      }
+      ctx.y += 4.2 * 1.42;
+    });
+    for (const l of doseLines) {
+      ensure(ctx, 3.9 * 1.42);
+      font(ctx, 'serif', 'normal', 3.9, C.dose);
+      line(ctx, l, XC, ctx.y, 3.9, 1.42);
+      ctx.y += 3.9 * 1.42;
     }
+    ctx.y += 4.6;
+  });
 
-    yPos += 5;
+  if (s.showRx && s.items.length === 0) {
+    font(ctx, 'serif', 'italic', 3.9, '#8A9693');
+    line(ctx, 'Sin tratamiento.', XC, ctx.y, 3.9, 1.42);
+    ctx.y += 3.9 * 1.42 + 4;
   }
 
-  return yPos + 3;
-};
-
-// Draw Rx symbol and title
-const drawRxTitle = (pdf: jsPDF, yPos: number): number => {
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(12);
-  pdf.setTextColor(50, 50, 50);
-  pdf.text('PRESCRIPCIÓN MÉDICA', MARGIN, yPos);
-  yPos += 6;
-
-  // Thin line
-  pdf.setDrawColor(200, 200, 200);
-  pdf.setLineWidth(0.5);
-  pdf.line(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos);
-
-  return yPos + 5;
-};
-
-// Helper to estimate medication box height before drawing
-const estimateMedicationHeight = (pdf: jsPDF, medication: any): number => {
-  let height = 5; // Name line
-
-  if (medication.dosage) height += 4.5;
-  if (medication.duration) height += 4.5;
-  if (medication.instructions) {
-    const lines = pdf.splitTextToSize(medication.instructions, CONTENT_WIDTH - 12);
-    height += 4.5 + (lines.length * 4);
-  }
-
-  height += 6; // Separator line and padding
-  return height;
-};
-
-// Draw medication box
-const drawMedication = (
-  pdf: jsPDF,
-  medication: any,
-  index: number,
-  yPos: number
-): number => {
-  // Medication number and name
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(10);
-  pdf.setTextColor(40, 40, 40);
-  const nameText = `${index}. ${medication.name || 'Medicamento sin nombre'}`;
-  pdf.text(nameText, MARGIN, yPos);
-  yPos += 5;
-
-  // Details with indent
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9);
-  pdf.setTextColor(70, 70, 70);
-  const indent = MARGIN + 6;
-
-  if (medication.dosage) {
-    pdf.text(`• Dosis: ${medication.dosage}`, indent, yPos);
-    yPos += 4.5;
-  }
-
-  if (medication.duration) {
-    pdf.text(`• Duración: ${medication.duration}`, indent, yPos);
-    yPos += 4.5;
-  }
-
-  if (medication.instructions) {
-    pdf.text('• Instrucciones:', indent, yPos);
-    yPos += 4.5;
-    const lines = pdf.splitTextToSize(medication.instructions, CONTENT_WIDTH - 12);
-    lines.forEach((line: string) => {
-      pdf.text(line, indent + 4, yPos);
-      yPos += 4;
+  if (s.sections.length) {
+    const indW = Math.min(150, BODY_W);
+    if (s.items.length) {
+      ctx.y += 7 - 4.6;
+      ensure(ctx, 4 + 3.6 * 1.42 + 3.9 * 1.42);
+      rule(ctx, XC, ctx.y, XC + indW, 0.2, C.rule);
+      ctx.y += 4;
+    }
+    s.sections.forEach((sec, i) => {
+      if (i > 0) ctx.y += sec.heading ? 4 : 2.4;
+      if (sec.heading) {
+        ensure(ctx, 3.6 * 1.42 + 1 + 3.9 * 1.42);
+        font(ctx, 'serif', 'bold', 3.6, C.ink);
+        line(ctx, sec.heading, XC, ctx.y, 3.6, 1.42);
+        ctx.y += 3.6 * 1.42 + 1;
+      }
+      paragraph(ctx, sec.text, XC, indW, 3.9, 'normal', C.ink);
     });
   }
+}
 
-  // Light separator line
-  yPos += 2;
-  pdf.setDrawColor(220, 220, 220);
-  pdf.setLineWidth(0.3);
-  pdf.line(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos);
-  yPos += 4;
+const GROUPS: StudyGroup[] = ['laboratorio', 'gabinete'];
 
-  return yPos;
-};
+function drawStudies(ctx: Ctx) {
+  const study = ctx.s.study!;
+  ctx.y = ctx.bodyTop + 6;
+  font(ctx, 'serif', 'normal', 5.2, C.head);
+  line(ctx, ctx.s.title, XC, ctx.y, 5.2, 1.42);
+  ctx.y += 5.2 * 1.42 + 4;
 
-// Main export function
-export const generateNativePdf = async (
+  const label = (text: string) => {
+    font(ctx, 'serif', 'bold', 3.4, C.head);
+    line(ctx, text, X0, ctx.y + 0.3, 3.4, 1.42);
+  };
+  const sep = () => {
+    ensure(ctx, 10);
+    rule(ctx, X0, ctx.y, RIGHT, 0.2, C.rule);
+    ctx.y += 4;
+  };
+
+  if (study.reason.trim()) {
+    ensure(ctx, 3.9 * 1.42);
+    label('Motivo');
+    paragraph(ctx, study.reason.trim(), XC, BODY_W, 3.9, 'normal', C.ink);
+    ctx.y += 5.5;
+    sep();
+  }
+
+  for (const g of GROUPS) {
+    const items = study.items.filter((i) => i.group === g && i.name.trim());
+    if (!items.length) continue;
+    ensure(ctx, 3.9 * 1.42 * 2);
+    label(STUDY_GROUP_LABELS[g]);
+    items.forEach((it, i) => {
+      if (i > 0) ctx.y += 2.6;
+      ensure(ctx, 3.9 * 1.42 * (it.note.trim() ? 2 : 1));
+      paragraph(ctx, it.name.trim(), XC, BODY_W, 3.9, 'bold', C.ink);
+      if (it.note.trim()) paragraph(ctx, it.note.trim(), XC, BODY_W, 3.9, 'italic', C.soft);
+    });
+    ctx.y += 2.6 + 5.5;
+  }
+
+  if (study.preparation.trim()) {
+    sep();
+    ensure(ctx, 3.9 * 1.42);
+    label('Preparación');
+    paragraph(ctx, study.preparation.trim(), XC, BODY_W, 3.9, 'normal', C.ink);
+  }
+}
+
+// ───────── entrada ─────────
+
+export async function generateNativePdf(
   data: PrescriptionData,
-  fileName: string = 'receta.pdf'
-): Promise<void> => {
-  try {
-    // 1. PRE-LOAD ALL ASSETS (Cache)
-    const [logo1, logo2, signature] = await Promise.all([
-      loadImageAsBase64(data.doctor.logo1Url),
-      loadImageAsBase64(data.doctor.logo2Url),
-      data.doctor.signatureImageUrl ? loadImageAsBase64(data.doctor.signatureImageUrl) : Promise.resolve(null)
-    ]);
+  fileName: string,
+  studyOrder?: StudyOrder | null,
+): Promise<void> {
+  const s = buildSheet(data, studyOrder);
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true });
+  pdf.setProperties({ title: `${s.title || 'Receta'} — ${data.patient.name}`, author: s.doctorName, creator: 'Centrobioenergetica' });
 
-    const assets = { logo1, logo2, signature };
+  const [serif, logo, signature] = await Promise.all([embedSerif(pdf), loadImage(s.logo), loadImage(s.signature)]);
+  const ctx: Ctx = { pdf, serif, s, logo, signature, rx: s.showRx ? renderRx() : null, y: 0, limit: BODY_LIMIT, bodyTop: 0 };
 
-    // Create PDF document
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4',
-      compress: true,
-    });
-
-    // Helper to add new page with header
-    const addNewPageWithHeader = async (p: jsPDF) => {
-      p.addPage();
-      return await drawHeaderInternal(p, data, assets);
-    };
-
-    // Internal header drawing using cached assets
-    const drawHeaderInternal = async (p: jsPDF, d: PrescriptionData, a: any): Promise<number> => {
-      let yPos = MARGIN;
-
-      // Draw logos
-      if (a.logo1 || a.logo2) {
-        const maxLogoHeight = 15;
-        const logoY = yPos;
-
-        if (a.logo1) {
-          try {
-            const dims = await getImageDimensions(a.logo1);
-            const ratio = dims.width / dims.height;
-            p.addImage(a.logo1, 'PNG', MARGIN, logoY, maxLogoHeight * ratio, maxLogoHeight);
-          } catch (e) { console.error('Error logo1:', e); }
-        }
-
-        if (a.logo2) {
-          try {
-            const dims = await getImageDimensions(a.logo2);
-            const ratio = dims.width / dims.height;
-            const w = maxLogoHeight * ratio;
-            p.addImage(a.logo2, 'PNG', PAGE_WIDTH - MARGIN - w, logoY, w, maxLogoHeight);
-          } catch (e) { console.error('Error logo2:', e); }
-        }
-
-        yPos += maxLogoHeight + 5;
-        p.setDrawColor(200, 200, 200);
-        p.setLineWidth(0.5);
-        p.line(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos);
-        yPos += 5;
-      }
-
-      // Doctor Info
-      p.setFont('helvetica', 'bold');
-      p.setFontSize(12);
-      p.setTextColor(30, 64, 175);
-      const docName = d.doctor.name || 'Nombre del Médico';
-      p.text(docName.startsWith('Dr.') || docName.startsWith('Dra.') ? docName : `Dr. ${docName}`, MARGIN, yPos);
-      yPos += 6;
-
-      p.setFont('helvetica', 'normal');
-      p.setFontSize(9);
-      p.setTextColor(100, 116, 139);
-
-      const creds = [];
-      if (d.doctor.professionalID) creds.push(`C.P. ${d.doctor.professionalID}`);
-      if (d.doctor.university) creds.push(d.doctor.university);
-      if (d.prescriptionId) creds.push(`Folio: ${d.prescriptionId}`);
-      if (creds.length > 0) {
-        p.text(creds.join('  •  '), MARGIN, yPos);
-        yPos += 5;
-      }
-
-      // Date and QR
-      const dateT = formatDateTime(d.dateTime);
-      p.setFontSize(8);
-      p.setTextColor(100, 116, 139);
-      p.text(dateT, PAGE_WIDTH - MARGIN - p.getTextWidth(dateT), MARGIN + 5);
-
-
-      return yPos + 3;
-    };
-
-    // Set document metadata
-    pdf.setProperties({
-      title: `Receta Médica - ${data.patient.name || 'Paciente'}`,
-      subject: 'Receta Médica',
-      author: (data.doctor.name?.startsWith('Dr.') || data.doctor.name?.startsWith('Dra.')) ? data.doctor.name : `Dr. ${data.doctor.name || 'Médico'}`,
-      creator: 'Panel de Recetas Médicas',
-    });
-
-    // Start Drawing
-    let yPos = await drawHeaderInternal(pdf, data, assets);
-    yPos = drawPatientInfo(pdf, data, yPos);
-    yPos = drawRxTitle(pdf, yPos);
-
-    // Draw Items with intelligent pagination
-    const allItems = [
-      ...(data.medications || []).map((m, i) => ({ ...m, type: 'med', index: i + 1 })),
-      ...(data.supplements || []).map((s, i) => ({ ...s, type: 'supp', index: (data.medications?.length || 0) + i + 1 }))
-    ];
-
-    for (const item of allItems) {
-      const h = estimateMedicationHeight(pdf, item);
-      if (yPos + h > USABLE_HEIGHT) {
-        yPos = await addNewPageWithHeader(pdf);
-        yPos = drawRxTitle(pdf, yPos);
-      }
-      yPos = drawMedication(pdf, item, item.index, yPos);
+  ctx.bodyTop = drawHeader(ctx);
+  if (s.study) {
+    drawStudies(ctx);
+  } else {
+    if (ctx.rx) {
+      const h = 6.5 * 1.15;
+      pdf.addImage(ctx.rx.data, 'PNG', X0 + 0.5, ctx.bodyTop + 5.6 - 0.6, (h * ctx.rx.w) / ctx.rx.h, h);
     }
-
-    // Draw General Notes - FIX: Draw Box FIRST, then text
-    if (data.generalNotes) {
-      const lines = pdf.splitTextToSize(data.generalNotes, CONTENT_WIDTH - 6);
-      const h = (lines.length * 4) + 12;
-
-      if (yPos + h > USABLE_HEIGHT) {
-        yPos = await addNewPageWithHeader(pdf);
-      }
-
-      yPos += 2;
-      const notesStartY = yPos;
-
-      // 1. Draw Background Box FIRST
-      pdf.setFillColor(249, 250, 251); // Light Gray
-      pdf.setDrawColor(229, 231, 235);
-      pdf.setLineWidth(0.3);
-      pdf.rect(MARGIN, notesStartY, CONTENT_WIDTH, h, 'FD');
-
-      // 2. Draw Text SECOND
-      yPos += 4;
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(55, 65, 81);
-      pdf.text('Indicaciones Generales:', MARGIN + 3, yPos);
-
-      yPos += 5;
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      pdf.setTextColor(75, 85, 99);
-      pdf.text(lines, MARGIN + 3, yPos);
-
-      yPos = notesStartY + h + 3;
-    }
-
-    // Patient Note
-    if (data.patientNote) {
-      const lines = pdf.splitTextToSize(data.patientNote, CONTENT_WIDTH - 6);
-      const h = (lines.length * 4) + 12;
-
-      if (yPos + h > USABLE_HEIGHT) {
-        yPos = await addNewPageWithHeader(pdf);
-      }
-
-      yPos += 2;
-      const noteStartY = yPos;
-      pdf.setFillColor(255, 251, 235);
-      pdf.setDrawColor(252, 211, 77);
-      pdf.setLineWidth(0.3);
-      pdf.rect(MARGIN, noteStartY, CONTENT_WIDTH, h, 'FD');
-
-      yPos += 4;
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(92, 64, 14);
-      pdf.text('Nota:', MARGIN + 3, yPos);
-
-      yPos += 5;
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      pdf.setTextColor(120, 83, 12);
-      pdf.text(lines, MARGIN + 3, yPos);
-
-      yPos = noteStartY + h + 3;
-    }
-
-    // Study Requests
-    if (data.studyRequests) {
-      const lines = pdf.splitTextToSize(data.studyRequests, CONTENT_WIDTH - 6);
-      const h = (lines.length * 4) + 12;
-
-      if (yPos + h > USABLE_HEIGHT) {
-        yPos = await addNewPageWithHeader(pdf);
-      }
-
-      yPos += 2;
-      const studyStartY = yPos;
-      pdf.setFillColor(245, 243, 255);
-      pdf.setDrawColor(167, 139, 250);
-      pdf.setLineWidth(0.3);
-      pdf.rect(MARGIN, studyStartY, CONTENT_WIDTH, h, 'FD');
-
-      yPos += 4;
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(76, 29, 149);
-      pdf.text('Solicitud de Estudios:', MARGIN + 3, yPos);
-
-      yPos += 5;
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      pdf.setTextColor(91, 33, 182);
-      pdf.text(lines, MARGIN + 3, yPos);
-
-      yPos = studyStartY + h + 3;
-    }
-
-    // Next Appointment
-    if (data.nextAppointment) {
-      if (yPos + 15 > USABLE_HEIGHT) {
-        yPos = await addNewPageWithHeader(pdf);
-      }
-
-      const appH = 12;
-      pdf.setFillColor(239, 246, 255);
-      pdf.setDrawColor(147, 197, 253);
-      pdf.setLineWidth(0.3);
-      pdf.rect(MARGIN, yPos, CONTENT_WIDTH, appH, 'FD');
-
-      yPos += 4;
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(30, 64, 175);
-      pdf.text('Próxima Cita:', MARGIN + 3, yPos);
-
-      yPos += 5;
-      pdf.setFontSize(8);
-      pdf.setTextColor(37, 99, 235);
-      pdf.text(data.nextAppointment, MARGIN + 3, yPos);
-
-      yPos += 6;
-    }
-
-    // Footer on all pages
-    const pageCount = pdf.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      pdf.setPage(i);
-
-      const fY = PAGE_HEIGHT - FOOTER_HEIGHT + 5;
-      pdf.setDrawColor(156, 163, 175);
-      pdf.setLineWidth(0.5);
-      pdf.line(MARGIN, fY, PAGE_WIDTH - MARGIN, fY);
-
-      let fyPos = fY + 5;
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(55, 65, 81);
-      pdf.text(data.doctor.clinicName || 'Clínica', MARGIN, fyPos);
-
-      fyPos += 5;
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      pdf.setTextColor(107, 114, 128);
-      if (data.doctor.clinicAddress) {
-        const alines = pdf.splitTextToSize(data.doctor.clinicAddress, 90);
-        pdf.text(alines, MARGIN, fyPos);
-        fyPos += (alines.length * 4);
-      }
-      if (data.doctor.contact) {
-        pdf.text(`Tel: ${data.doctor.contact}`, MARGIN, fyPos);
-        fyPos += 4;
-      }
-
-      // Signature (on all pages or just last? usually last, but let's follow original)
-      const sigX = PAGE_WIDTH - MARGIN - 70;
-      let sigY = fY + 5;
-      if (assets.signature) {
-        try { pdf.addImage(assets.signature, 'PNG', sigX + 15, sigY, 40, 15); } catch (e) { }
-      }
-      sigY += 17;
-      pdf.setDrawColor(55, 65, 81);
-      pdf.setLineWidth(0.5);
-      pdf.line(sigX, sigY, sigX + 70, sigY);
-
-      sigY += 4;
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
-      pdf.setTextColor(31, 41, 55);
-      const dname = data.doctor.name?.startsWith('Dr.') || data.doctor.name?.startsWith('Dra.') ? data.doctor.name : `Dr. ${data.doctor.name}`;
-      pdf.text(dname, sigX + (70 - pdf.getTextWidth(dname)) / 2, sigY);
-
-      // Page number
-      pdf.setFontSize(7);
-      pdf.setTextColor(156, 163, 175);
-      const ptxt = `Página ${i} de ${pageCount}`;
-      pdf.text(ptxt, (PAGE_WIDTH - pdf.getTextWidth(ptxt)) / 2, PAGE_HEIGHT - 5);
-    }
-
-    pdf.save(fileName);
-
-  } catch (error) {
-    console.error('Error in PDF generation:', error);
-    throw error;
+    ctx.y = ctx.bodyTop + 7;
+    drawTreatment(ctx);
   }
-};
+
+  const total = pdf.getNumberOfPages();
+  for (let p = 1; p <= total; p++) {
+    pdf.setPage(p);
+    drawFooter(ctx, p, total);
+  }
+  pdf.setPage(total);
+  drawSignature(ctx);
+
+  pdf.save(fileName);
+}
