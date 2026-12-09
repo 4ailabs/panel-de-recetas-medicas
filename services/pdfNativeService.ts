@@ -254,10 +254,6 @@ function drawSignature(ctx: Ctx) {
   rule(ctx, RIGHT - 72, SIG_LINE, RIGHT, 0.25, C.head);
   font(ctx, 'serif', 'normal', 3.6, C.head);
   line(ctx, ctx.s.doctorName, cx, SIG_LINE + 1.6, 3.6, 1.42, 'center');
-  if (ctx.s.credentials[1]) {
-    font(ctx, 'serif', 'normal', 3, C.label);
-    line(ctx, ctx.s.credentials[1], cx, SIG_LINE + 1.6 + 3.6 * 1.42, 3, 1.42, 'center');
-  }
 }
 
 // ───────── flujo del cuerpo con paginación ─────────

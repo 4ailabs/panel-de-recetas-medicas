@@ -46,7 +46,6 @@ const DocumentSheet: React.FC<Props> = ({ data, studyOrder }) => {
       <div className="pc-sig">
         {s.signature && <img src={s.signature} alt="Firma" />}
         <div className="pc-ln">{s.doctorName}</div>
-        {s.credentials[1] && <small>{s.credentials[1]}</small>}
       </div>
       <div className="pc-foot">
         {s.footer.map((f) => (
