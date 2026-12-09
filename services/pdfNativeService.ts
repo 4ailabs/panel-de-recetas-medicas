@@ -24,6 +24,7 @@ const PT = 72 / 25.4; // mm → pt
 const C = {
   ink: '#1E2725',
   head: '#33403D',
+  name: '#56625F',
   soft: '#4F5D5A',
   label: '#5F6D6A',
   dose: '#38443F',
@@ -194,7 +195,7 @@ function drawHeader(ctx: Ctx): number {
   if (ctx.logo) pdf.addImage(ctx.logo.data, 'PNG', X0, MT + (rowH - logoH) / 2, logoW, logoH);
 
   let y = MT + (rowH - docH) / 2;
-  font(ctx, 'serif', 'normal', 5.6, C.head);
+  font(ctx, 'serif', 'normal', 5.6, C.name);
   line(ctx, s.doctorName, XC, y, 5.6, 1.2);
   y += nameH + 1.2;
   font(ctx, 'serif', 'normal', 3.3, C.soft);

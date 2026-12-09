@@ -157,7 +157,7 @@ textarea.pc-f { height: auto; min-height: 76px; padding: 9px 10px; resize: verti
 .pc-lh-logo { align-self: center; }
 .pc-lh-logo img { display: block; width: calc(var(--mm) * 20); height: auto; }
 .pc-lh-doc { align-self: center; padding-left: calc(var(--mm) * 1); }
-.pc-lh-name { font-size: calc(var(--mm) * 5.6); font-weight: 400; letter-spacing: .01em; color: #33403D; line-height: 1.2; }
+.pc-lh-name { font-size: calc(var(--mm) * 5.6); font-weight: 400; letter-spacing: .01em; color: #56625F; line-height: 1.2; }
 .pc-lh-cred { margin-top: calc(var(--mm) * 1.2); font-size: calc(var(--mm) * 3.3); color: #4F5D5A; line-height: 1.45; }
 .pc-lh-rule { grid-column: 1 / -1; height: 0; border-top: calc(var(--mm) * .35) solid #33403D; margin: calc(var(--mm) * 6) 0 0; }
 .pc-pt { display: grid; grid-template-columns: 2fr .7fr 1fr 1.45fr; gap: calc(var(--mm) * 4); padding: calc(var(--mm) * 4) 0 calc(var(--mm) * 3.6); border-bottom: calc(var(--mm) * .2) solid #CBD3CE; }
