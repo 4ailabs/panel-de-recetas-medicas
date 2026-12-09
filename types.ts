@@ -40,9 +40,9 @@ export interface DoctorInfo {
 export type DocumentType = 'receta' | 'nota' | 'nutricion' | 'estudios';
 
 export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
-  receta: 'Receta Médica',
-  nota: 'Nota Médica',
-  nutricion: 'Plan Nutricional',
+  receta: 'Receta médica',
+  nota: 'Nota médica',
+  nutricion: 'Plan nutricional',
   estudios: 'Solicitud de estudios',
 };
 
