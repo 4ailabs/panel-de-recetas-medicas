@@ -76,6 +76,8 @@ const LoginScreen: React.FC = () => {
   return (
     <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 to-sky-100 p-4">
       <form
+        method="post"
+        action="#"
         onSubmit={handleSubmit}
         className="w-full max-w-sm bg-white rounded-xl shadow-lg p-8 space-y-5"
         aria-labelledby="login-title"
@@ -90,8 +92,12 @@ const LoginScreen: React.FC = () => {
           <label htmlFor="login-email" className="block text-sm font-medium text-gray-700 mb-1">Correo</label>
           <input
             id="login-email"
+            name="email"
             type="email"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -103,6 +109,7 @@ const LoginScreen: React.FC = () => {
           <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1">Contraseña</label>
           <input
             id="login-password"
+            name="password"
             type="password"
             autoComplete="current-password"
             required
