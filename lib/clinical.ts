@@ -79,3 +79,12 @@ export function nextPatientSeq(existingIds: string[], year: number): number {
 export function escapeLike(q: string): string {
   return q.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
+
+/** Teléfono de 10 dígitos: 55/56/33/81 → "55 7907 6626"; otros → "222 453 6789". */
+export function formatPhoneMX(raw: string): string {
+  const d = raw.replace(/\D/g, '');
+  if (d.length !== 10 || d !== raw.replace(/\s/g, '')) return raw;
+  return /^(55|56|33|81)/.test(d)
+    ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}`
+    : `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
+}

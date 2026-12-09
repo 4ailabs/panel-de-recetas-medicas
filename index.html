@@ -5,11 +5,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light only" />
-  <meta name="theme-color" content="#F9FAFB" />
-  <title>Panel de Recetas Médicas</title>
+  <meta name="theme-color" content="#EEF1EE" />
+  <title>Panel de consulta — Centrobioenergetica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -22,15 +23,14 @@
             'base-100': 'var(--color-base-100)',
           },
           fontFamily: {
-            sans: ['Inter', 'sans-serif'],
+            sans: ['Source Sans 3', 'system-ui', 'sans-serif'],
           },
         },
       },
     }
   </script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
+    
     :root {
       --color-primary: #3B82F6;
       /* Blue 500 */
@@ -45,7 +45,7 @@
     }
 
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: 'Source Sans 3', system-ui, sans-serif;
       background-color: var(--color-base-100);
     }
 
@@ -64,37 +64,8 @@
       color-scheme: light only !important;
     }
 
-    /* Override any dark mode styles */
-    @media (prefers-color-scheme: dark) {
 
-      html,
-      body {
-        background-color: #F9FAFB !important;
-        color: #111827 !important;
-      }
-
-      * {
-        background-color: inherit !important;
-        color: inherit !important;
-      }
-    }
-
-    /* Ensure html2canvas captures the background color of elements */
-    .prescription-preview-area {
-      background-color: white !important;
-      /* Or any desired background */
-    }
   </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react-dom/": "https://esm.sh/react-dom@^19.1.0/",
-    "react": "https://esm.sh/react@^19.1.0",
-    "react/": "https://esm.sh/react@^19.1.0/",
-    "uuid": "https://esm.sh/uuid@^11.1.0"
-  }
-}
-</script>
   <link rel="stylesheet" href="/index.css">
 </head>
 

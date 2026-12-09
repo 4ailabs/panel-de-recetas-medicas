@@ -104,3 +104,17 @@ describe('escapeLike', () => {
     expect(escapeLike('50%_a\\b')).toBe('50\\%\\_a\\\\b');
   });
 });
+
+import { formatPhoneMX } from './clinical';
+
+describe('formatPhoneMX', () => {
+  it('groups a 10-digit Mexico City number as 55 7907 6626', () => {
+    expect(formatPhoneMX('5579076626')).toBe('55 7907 6626');
+  });
+  it('groups other 10-digit numbers as 222 453 6789', () => {
+    expect(formatPhoneMX('2224536789')).toBe('222 453 6789');
+  });
+  it('leaves anything else untouched', () => {
+    expect(formatPhoneMX('+52 55 1234')).toBe('+52 55 1234');
+  });
+});

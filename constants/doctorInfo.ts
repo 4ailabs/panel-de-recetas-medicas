@@ -15,7 +15,7 @@ const FIXED_DOCTOR_INFO: Omit<DoctorInfo, 'signatureImageUrl'> = {
   professionalID: '4098976',
   university: 'UABJO, ISNN',
   clinicName: 'Centrobioenergetica',
-  clinicAddress: 'Acapulco 36 Int 803, Col. Roma, Ciudad de Mexico',
+  clinicAddress: 'Acapulco 36 Int. 803, Col. Roma, Ciudad de México',
   contact: '5579076626',
   clinicEmail: 'webcentrobio@icloud.com',
   logo1Url: ISNN_LOGO_URL,
