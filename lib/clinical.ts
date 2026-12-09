@@ -1,0 +1,65 @@
+import type { DocumentType } from '../types';
+
+const stripAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+const words = (name: string) => name.trim().split(/\s+/).filter(Boolean);
+
+/** Iniciales para el expediente: 2 letras (1–2 palabras) o 3 (3+ palabras). */
+export function initials(name: string): string {
+  const w = words(stripAccents(name).toUpperCase());
+  if (w.length === 0) return '';
+  if (w.length === 1) return w[0].slice(0, 2);
+  if (w.length === 2) return w[0][0] + w[1][0];
+  return w[0][0] + w[w.length - 2][0] + w[w.length - 1][0];
+}
+
+/** Expediente con año: 2026-LMR-0142. */
+export function buildPatientId(name: string, year: number, seq: number): string {
+  return `${year}-${initials(name)}-${String(seq).padStart(4, '0')}`;
+}
+
+const PREFIX: Record<DocumentType, string> = {
+  receta: 'RX',
+  nota: 'NM',
+  nutricion: 'PN',
+  estudios: 'EST',
+};
+
+export function newFolio(type: DocumentType): string {
+  const year = new Date().getFullYear();
+  const random = crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase();
+  return `${PREFIX[type]}-${year}-${random}`;
+}
+
+/** Tipo de documento según el folio. Folios históricos o desconocidos = receta. */
+export function docTypeFromFolio(folio: string): DocumentType {
+  const m = /^(EST|NM|PN)-\d{4}-/.exec(folio || '');
+  if (!m) return 'receta';
+  return m[1] === 'EST' ? 'estudios' : m[1] === 'NM' ? 'nota' : 'nutricion';
+}
+
+/** "5 glóbulos durante 21 días, en ayunas." */
+export function dosePhrase(item: { dosage: string; duration: string; instructions: string }): string {
+  const dosage = item.dosage.trim();
+  const duration = item.duration.trim();
+  const instructions = item.instructions.trim().replace(/\.+$/, '');
+  let head = dosage;
+  if (duration) head = head ? `${head} durante ${duration}` : duration;
+  let out = head;
+  if (instructions) {
+    out = out ? `${out}, ${instructions.charAt(0).toLowerCase()}${instructions.slice(1)}` : instructions;
+  }
+  return out ? `${out}.` : '';
+}
+
+/** dd/mm/aaaa en hora de la Ciudad de México. */
+export function formatDateMX(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'America/Mexico_City',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(d);
+}

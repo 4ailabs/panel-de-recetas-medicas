@@ -37,12 +37,13 @@ export interface DoctorInfo {
   signatureImageUrl: string; // Base64 encoded signature image
 }
 
-export type DocumentType = 'receta' | 'nota' | 'nutricion';
+export type DocumentType = 'receta' | 'nota' | 'nutricion' | 'estudios';
 
 export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   receta: 'Receta Médica',
   nota: 'Nota Médica',
   nutricion: 'Plan Nutricional',
+  estudios: 'Solicitud de estudios',
 };
 
 export interface PrescriptionData {
