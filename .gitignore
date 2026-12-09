@@ -34,3 +34,4 @@ dist-ssr
 
 # Scripts locales con datos de pacientes: nunca al repositorio
 scripts/
+.playwright-mcp/
