@@ -147,7 +147,7 @@ textarea.pc-f { height: auto; min-height: 76px; padding: 9px 10px; resize: verti
   position: relative; background: #fff; aspect-ratio: 215.9 / 279.4; overflow: hidden;
   padding: calc(var(--mm) * 16) calc(var(--mm) * 18) calc(var(--mm) * 12);
   box-shadow: 0 0 0 1px rgba(28,46,43,.08), 0 2px 4px rgba(28,46,43,.06), 0 24px 48px -28px rgba(28,46,43,.4);
-  font-family: 'Source Serif 4', Georgia, serif; color: #1E2725;
+  font-family: 'Source Sans 3', 'Helvetica Neue', Arial, sans-serif; color: #1E2725;
   font-size: calc(var(--mm) * 3.9); line-height: 1.42;
   display: grid; grid-template-columns: calc(var(--mm) * 26) 1fr; grid-template-rows: auto auto auto 1fr auto auto;
   font-variant-numeric: tabular-nums lining-nums;

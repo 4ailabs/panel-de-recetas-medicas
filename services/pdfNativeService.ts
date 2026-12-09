@@ -6,7 +6,7 @@ import { buildSheet, type SheetModel } from '../lib/sheet';
 
 /*
  * PDF tamaño carta con las mismas medidas que la vista previa (styles/panel.css, 1 mm = 1 mm).
- * Texto vectorial con Source Serif 4 incrustada; si no carga, Times.
+ * Texto vectorial con Source Sans 3 incrustada; si no carga, Helvetica.
  */
 
 const W = 215.9;
@@ -48,9 +48,9 @@ interface Ctx {
 // ───────── recursos ─────────
 
 const FONT_FILES: [Style, string][] = [
-  ['normal', 'SourceSerif4-Regular.ttf'],
-  ['bold', 'SourceSerif4-Semibold.ttf'],
-  ['italic', 'SourceSerif4-It.ttf'],
+  ['normal', 'SourceSans3-Regular.ttf'],
+  ['bold', 'SourceSans3-Semibold.ttf'],
+  ['italic', 'SourceSans3-It.ttf'],
 ];
 
 function toBase64(buf: ArrayBuffer): string {
@@ -73,11 +73,11 @@ async function embedSerif(pdf: jsPDF): Promise<string> {
     );
     for (const [style, file, data] of files) {
       pdf.addFileToVFS(file, data);
-      pdf.addFont(file, 'SourceSerif', style);
+      pdf.addFont(file, 'SourceSans', style);
     }
-    return 'SourceSerif';
+    return 'SourceSans';
   } catch {
-    return 'times';
+    return 'helvetica';
   }
 }
 
@@ -118,7 +118,7 @@ async function loadImage(url: string, timeout = 6000): Promise<{ data: string; w
   }
 }
 
-/** El signo ℞ no existe en Source Serif 4: se dibuja con la fuente del navegador, como en la vista previa. */
+/** El signo ℞ no existe en Source Sans 3: se dibuja con la fuente del navegador, como en la vista previa. */
 function renderRx(): { data: string; w: number; h: number } | null {
   try {
     const px = 240;
@@ -144,8 +144,8 @@ function renderRx(): { data: string; w: number; h: number } | null {
 
 // ───────── primitivas ─────────
 
-function font(ctx: Ctx, family: 'serif' | 'sans', style: Style, sizeMm: number, color: string) {
-  const fam = family === 'serif' ? ctx.serif : 'helvetica';
+function font(ctx: Ctx, _family: 'serif' | 'sans', style: Style, sizeMm: number, color: string) {
+  const fam = ctx.serif; // una sola familia (Source Sans 3) para todo el documento
   const st = fam === 'helvetica' && style === 'italic' ? 'oblique' : style;
   ctx.pdf.setFont(fam, st);
   ctx.pdf.setFontSize(sizeMm * PT);
