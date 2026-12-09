@@ -5,7 +5,6 @@ Una aplicación web para generar y gestionar recetas médicas con funcionalidad 
 ## Características
 
 - ✅ Interfaz intuitiva para crear recetas médicas
-- ✅ Generación automática de códigos QR
 - ✅ Exportación a PDF
 - ✅ Diseño responsivo
 - ✅ Integración con Airtable para almacenamiento de datos
@@ -15,8 +14,7 @@ Una aplicación web para generar y gestionar recetas médicas con funcionalidad 
 - **Frontend**: React 19 + TypeScript
 - **Build Tool**: Vite
 - **Styling**: Tailwind CSS
-- **PDF Generation**: jsPDF + html2canvas
-- **QR Codes**: qrcode library
+- **PDF Generation**: jsPDF (carta, Source Serif 4 incrustada)
 - **Database**: Airtable
 
 ## Instalación Local
@@ -73,19 +71,19 @@ vercel
 ## Estructura del Proyecto
 
 ```
-├── components/          # Componentes React
-│   ├── icons/          # Iconos SVG
-│   ├── Button.tsx
-│   ├── MedicationInput.tsx
-│   ├── PrescriptionForm.tsx
-│   └── PrescriptionPreview.tsx
-├── services/           # Servicios y APIs
-│   ├── airtableService.ts
-│   └── pdfService.ts
-├── App.tsx            # Componente principal
-├── index.tsx          # Punto de entrada
-├── types.ts           # Definiciones de tipos
-└── vercel.json        # Configuración de Vercel
+├── components/
+│   ├── AuthGate.tsx        # Inicio de sesión (Supabase Auth)
+│   ├── SOAPForm.tsx        # Nota SOAP (se guarda, no se imprime)
+│   ├── panel/              # Panel de consulta (búsqueda, tratamiento, estudios, historial)
+│   └── sheet/              # Hoja carta de vista previa
+├── lib/                    # Lógica con pruebas: expediente, folios, estudios, hoja, borrador
+├── services/
+│   ├── supabaseService.ts  # Pacientes y documentos
+│   └── pdfNativeService.ts # PDF carta
+├── styles/panel.css        # Estilos del panel
+├── public/fonts/           # Source Serif 4 (OFL) para el PDF
+├── App.tsx                 # Orquestador del panel
+└── vercel.json             # Encabezados de seguridad
 ```
 
 ## Contribuir
