@@ -63,3 +63,19 @@ export function formatDateMX(iso: string): string {
     year: 'numeric',
   }).format(d);
 }
+
+/** Siguiente consecutivo del año para expedientes con formato AAAA-INI-NNNN. */
+export function nextPatientSeq(existingIds: string[], year: number): number {
+  const re = new RegExp(`^${year}-[A-Z]{2,3}-(\\d{4})$`);
+  let max = 0;
+  for (const id of existingIds) {
+    const m = re.exec(id);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return max + 1;
+}
+
+/** Escapa comodines de LIKE/ILIKE para buscar el texto literal. */
+export function escapeLike(q: string): string {
+  return q.replace(/[\\%_]/g, (c) => `\\${c}`);
+}

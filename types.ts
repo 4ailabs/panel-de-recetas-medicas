@@ -85,4 +85,5 @@ export interface PrescriptionWithIds extends PrescriptionData {
   patientDbId?: string;
   doctorDbId?: string;
   soapNote?: SOAPData;
+  isCorrected?: boolean; // sustituido por una corrección
 }

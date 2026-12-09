@@ -87,3 +87,20 @@ describe('formatDateMX', () => {
     expect(formatDateMX('mañana')).toBe('mañana');
   });
 });
+
+import { nextPatientSeq, escapeLike } from './clinical';
+
+describe('nextPatientSeq', () => {
+  it('continues after the highest sequence of the year', () => {
+    expect(nextPatientSeq(['2026-LMR-0142', '2026-AN-0007', '2025-JP-0900'], 2026)).toBe(143);
+  });
+  it('starts at 1 when the year has no new-format ids', () => {
+    expect(nextPatientSeq(['0912MO01', 'SAY-200150', '2025-JP-0900'], 2026)).toBe(1);
+  });
+});
+
+describe('escapeLike', () => {
+  it('escapes LIKE wildcards so they match literally', () => {
+    expect(escapeLike('50%_a\\b')).toBe('50\\%\\_a\\\\b');
+  });
+});
