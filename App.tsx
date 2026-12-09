@@ -66,7 +66,11 @@ const generatePatientId = (patientName: string): string => {
 
 // Doctor info: datos fijos + logos/firma de localStorage
 
-const App: React.FC = () => {
+interface AppProps {
+  onSignOut?: () => Promise<void>;
+}
+
+const App: React.FC<AppProps> = ({ onSignOut }) => {
   const { notifications, removeNotification, showSuccess, showError, showWarning } = useNotifications();
 
   const [patientInfo, setPatientInfo] = useState<PatientInfo>({
@@ -422,6 +426,14 @@ const App: React.FC = () => {
               <FileText className="h-5 w-5" />
               Ver Historial
             </button>
+            {onSignOut && (
+              <button
+                onClick={() => { void onSignOut(); }}
+                className="px-4 py-3 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors font-medium"
+              >
+                Cerrar sesión
+              </button>
+            )}
           </div>
         </div>
       </header>

@@ -31,3 +31,6 @@ dist-ssr
 .env.local
 .env.production
 .env.development
+
+# Scripts locales con datos de pacientes: nunca al repositorio
+scripts/

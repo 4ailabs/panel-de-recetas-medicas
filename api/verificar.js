@@ -1,15 +1,41 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabase = createClient(
-  process.env.VITE_SUPABASE_URL,
-  process.env.VITE_SUPABASE_ANON_KEY
-);
+// Llave de servidor: solo existe como variable de entorno en Vercel (sin prefijo VITE_,
+// así nunca llega al navegador). Las políticas RLS bloquean la llave pública.
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+const supabase = SUPABASE_URL && SERVICE_KEY
+  ? createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+  : null;
+
+const FOLIO_PATTERN = /^[A-Za-z0-9-]{3,64}$/;
 
 export default async function handler(req, res) {
-  const { folio } = req.query;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD');
+    return res.status(405).send(renderHTML(null, 'Método no permitido.'));
+  }
+
+  if (!supabase) {
+    console.error('verificar: falta SUPABASE_SERVICE_ROLE_KEY o SUPABASE_URL');
+    return res.status(503).send(renderHTML(null, 'Servicio de verificación no disponible temporalmente.'));
+  }
+
+  const folio = typeof req.query.folio === 'string' ? req.query.folio.trim() : '';
 
   if (!folio) {
     return res.status(400).send(renderHTML(null, 'No se proporcionó folio de receta.'));
+  }
+
+  if (!FOLIO_PATTERN.test(folio)) {
+    return res.status(400).send(renderHTML(null, 'El folio no tiene un formato válido.'));
   }
 
   const { data: prescription, error } = await supabase
@@ -17,18 +43,35 @@ export default async function handler(req, res) {
     .select(`
       prescription_id,
       prescription_date,
+      is_corrected,
       patients ( name ),
-      prescription_medications ( medication_name, dosage, duration, instructions, item_number ),
-      prescription_supplements ( supplement_name, dosage, duration, instructions, item_number )
+      prescription_medications ( medication_name, dosage, duration, item_number ),
+      prescription_supplements ( supplement_name, dosage, duration, item_number )
     `)
     .eq('prescription_id', folio)
-    .single();
+    .maybeSingle();
 
-  if (error || !prescription) {
+  if (error) {
+    console.error('verificar: error de consulta', error.code);
+    return res.status(500).send(renderHTML(null, 'No se pudo verificar la receta. Intenta más tarde.'));
+  }
+
+  if (!prescription) {
     return res.status(404).send(renderHTML(null, `Receta con folio "${escapeHtml(folio)}" no encontrada.`));
   }
 
   return res.status(200).send(renderHTML(prescription, null));
+}
+
+// Solo iniciales: quien escanea el QR (p. ej. una farmacia) confirma autenticidad
+// sin ver el nombre completo del paciente.
+function toInitials(name) {
+  return String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + '.')
+    .join(' ') || 'N/D';
 }
 
 function escapeHtml(value) {
@@ -81,7 +124,7 @@ function renderHTML(rx, errorMsg) {
 
   const supplements = (rx.prescription_supplements || [])
     .sort((a, b) => a.item_number - b.item_number)
-    .map(s => `<tr><td>${escapeHtml(s.item_number)}</td><td>${escapeHtml(s.supplement_name)}</td><td>${escapeHtml(s.dosage || '')}</td><td>${escapeHtml(s.duration || '')}</td><td>${escapeHtml(s.instructions || '')}</td></tr>`)
+    .map(s => `<tr><td>${escapeHtml(s.item_number)}</td><td>${escapeHtml(s.supplement_name)}</td><td>${escapeHtml(s.dosage || '')}</td><td>${escapeHtml(s.duration || '')}</td></tr>`)
     .join('');
 
   return `<!DOCTYPE html>
@@ -99,14 +142,20 @@ function renderHTML(rx, errorMsg) {
       <p>${doctorName} &middot; C.P. ${cedula}</p>
       <p class="small">${university}</p>
     </div>
+    ${rx.is_corrected ? `
+    <div class="card warning">
+      <span class="icon">&#9888;&#65039;</span>
+      <h2>Receta sustituida</h2>
+      <p>Esta receta fue emitida por ${doctorName}, pero fue reemplazada por una version corregida. Solicite al paciente la receta vigente.</p>
+    </div>` : `
     <div class="card success">
       <span class="icon">&#9989;</span>
       <h2>Receta autentica</h2>
       <p>Esta receta fue emitida por ${doctorName} y se encuentra registrada en el sistema.</p>
-    </div>
+    </div>`}
     <div class="details">
       <p><strong>Folio:</strong> ${escapeHtml(rx.prescription_id)}</p>
-      <p><strong>Paciente:</strong> ${escapeHtml(rx.patients?.name || 'N/D')}</p>
+      <p><strong>Paciente:</strong> ${escapeHtml(toInitials(rx.patients?.name))}</p>
       <p><strong>Fecha:</strong> ${date}</p>
     </div>
     ${meds ? `
@@ -116,7 +165,7 @@ function renderHTML(rx, errorMsg) {
     </table>` : ''}
     ${supplements ? `
     <table class="supplements-table">
-      <thead><tr><th>#</th><th>Suplemento</th><th>Dosis</th><th>Duracion</th><th>Indicaciones</th></tr></thead>
+      <thead><tr><th>#</th><th>Suplemento</th><th>Dosis</th><th>Duracion</th></tr></thead>
       <tbody>${supplements}</tbody>
     </table>` : ''}
   </div>
@@ -139,6 +188,8 @@ function getStyles() {
     .card p { font-size: 14px; color: #475569; }
     .success { background: #ecfdf5; border: 1px solid #6ee7b7; }
     .success h2 { color: #065f46; }
+    .warning { background: #fffbeb; border: 1px solid #fcd34d; }
+    .warning h2 { color: #92400e; }
     .error { background: #fef2f2; border: 1px solid #fca5a5; }
     .error h2 { color: #991b1b; }
     .details { background: white; padding: 20px; border-radius: 12px; margin-bottom: 24px; border: 1px solid #e2e8f0; }
