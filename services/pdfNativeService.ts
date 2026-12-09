@@ -234,10 +234,10 @@ function drawFooter(ctx: Ctx, page: number, total: number) {
   rule(ctx, X0, FOOT_LINE, RIGHT, 0.2, C.rule);
   font(ctx, 'sans', 'normal', 2.9, C.soft);
   const y = FOOT_LINE + 3;
-  const [address, phone] = ctx.s.footer;
+  const [address, ...contact] = ctx.s.footer;
   if (address) line(ctx, address, X0, y, 2.9, 1.45);
-  if (phone) line(ctx, phone, RIGHT, y, 2.9, 1.45, 'right');
-  if (total > 1) line(ctx, `Hoja ${page} de ${total}`, W / 2 + 22, y, 2.9, 1.45, 'center');
+  if (contact.length) line(ctx, contact.join('    '), RIGHT, y, 2.9, 1.45, 'right');
+  if (total > 1) line(ctx, `Hoja ${page} de ${total}`, X0, y + 2.9 * 1.45, 2.9, 1.45);
 }
 
 function drawSignature(ctx: Ctx) {

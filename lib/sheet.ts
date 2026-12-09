@@ -72,7 +72,7 @@ export function buildSheet(data: PrescriptionData, studyOrder?: StudyOrder | nul
     credentials: [doctor.university, doctor.professionalID ? `Cédula profesional ${doctor.professionalID}` : ''].filter(Boolean),
     signature: doctor.signatureImageUrl || '',
     logo: doctor.logo1Url || '',
-    footer: [doctor.clinicAddress.trim(), phone ? `Tel. ${formatPhoneMX(phone)}` : ''].filter(Boolean),
+    footer: [doctor.clinicAddress.trim(), phone ? `Tel. ${formatPhoneMX(phone)}` : '', (doctor.clinicEmail || '').trim()].filter(Boolean),
   };
 }
 

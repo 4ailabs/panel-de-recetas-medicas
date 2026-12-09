@@ -48,9 +48,8 @@ const DocumentSheet: React.FC<Props> = ({ data, studyOrder }) => {
         <div className="pc-ln">{s.doctorName}</div>
       </div>
       <div className="pc-foot">
-        {s.footer.map((f) => (
-          <span key={f}>{f}</span>
-        ))}
+        <span>{s.footer[0]}</span>
+        <span>{s.footer.slice(1).join('\u2003')}</span>
       </div>
     </>
   );

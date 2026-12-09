@@ -6,7 +6,7 @@ const base: PrescriptionData = {
   patient: { name: 'Laura Méndez Ríos', age: '47', dob: '1979-05-03', patientId: '2026-LMR-0142' },
   doctor: {
     name: 'Dr. Miguel Ojeda Rios', clinicName: 'Centrobioenergetica', clinicAddress: 'Acapulco 36 Int. 803, Col. Roma, Ciudad de México',
-    contact: '5579076626', clinicEmail: '', professionalID: '4098976', university: 'UABJO, ISNN', logo1Url: '', logo2Url: '', signatureImageUrl: '',
+    contact: '5579076626', clinicEmail: 'webcentrobio@icloud.com', professionalID: '4098976', university: 'UABJO, ISNN', logo1Url: '', logo2Url: '', signatureImageUrl: '',
   },
   medications: [{ id: 'm1', name: 'Nux vomica 30 CH', dosage: '5 glóbulos', duration: '21 días', instructions: 'En ayunas, bajo la lengua' }],
   supplements: [{ id: 's1', name: 'Magnesio Plus', brand: 'Wellkitt', dosage: '2 cápsulas', duration: '30 días', instructions: 'Con la cena', category: 'x' }],
@@ -75,8 +75,11 @@ describe('buildSheet', () => {
     expect(s.sections).toContainEqual({ heading: 'Solicitud de estudios', text: 'BH, QS' });
   });
 
-  it('formats the footer with address and grouped phone', () => {
-    expect(buildSheet(base).footer).toEqual(['Acapulco 36 Int. 803, Col. Roma, Ciudad de México', 'Tel. 55 7907 6626']);
+  it('formats the footer with address, grouped phone and email', () => {
+    expect(buildSheet(base).footer).toEqual(['Acapulco 36 Int. 803, Col. Roma, Ciudad de México', 'Tel. 55 7907 6626', 'webcentrobio@icloud.com']);
+  });
+  it('omits the email when there is none', () => {
+    expect(buildSheet({ ...base, doctor: { ...base.doctor, clinicEmail: '' } }).footer).toHaveLength(2);
   });
 
   it('leaves age empty instead of printing "años" alone', () => {
