@@ -33,7 +33,7 @@ describe('buildSheet', () => {
     expect(s.showRx).toBe(true);
     expect(s.items).toEqual([
       { name: 'Nux vomica 30 CH', tag: '', dose: '5 glóbulos durante 21 días, en ayunas, bajo la lengua.' },
-      { name: 'Magnesio Plus', tag: 'Wellkitt', dose: '2 cápsulas durante 30 días, con la cena.' },
+      { name: 'Magnesio Plus', tag: '', dose: '2 cápsulas durante 30 días, con la cena.' },
     ]);
   });
 
@@ -100,5 +100,13 @@ describe('pdfFileName', () => {
   });
   it('falls back to Paciente when the name is empty', () => {
     expect(pdfFileName('receta', '  ', '2026-12-09T20:00:00Z')).toBe('Receta-Paciente-09-12-2026.pdf');
+  });
+});
+
+describe('buildSheet supplements', () => {
+  it('never prints the supplement brand or origin on the document', () => {
+    const s = buildSheet({ ...base, supplements: [{ ...base.supplements[0], brand: 'Soria Natural' }] } as any);
+    expect(s.items.every((i) => i.tag === '')).toBe(true);
+    expect(JSON.stringify(s)).not.toContain('Soria Natural');
   });
 });

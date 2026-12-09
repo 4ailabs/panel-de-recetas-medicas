@@ -39,7 +39,7 @@ export function buildSheet(data: PrescriptionData, studyOrder?: StudyOrder | nul
       ? []
       : [
           ...data.medications.map((m) => ({ name: m.name.trim(), tag: '', dose: dosePhrase(m) })),
-          ...data.supplements.map((s) => ({ name: s.name.trim(), tag: s.brand || '', dose: dosePhrase(s) })),
+          ...data.supplements.map((s) => ({ name: s.name.trim(), tag: '', dose: dosePhrase(s) })),
         ].filter((i) => i.name);
 
   const sections: { heading: string; text: string }[] = [];
